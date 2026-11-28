@@ -7,4 +7,8 @@ class NoActiveSessionException(message: String = "No hay sesión activa para cer
 class UnauthorizedActionException(message: String = "Acción no autorizada") : RuntimeException(message)
 class InvalidCoordinatesException(message: String = "Coordenadas fuera de rango válido") : RuntimeException(message)
 class DuplicatePlaceException(message: String = "Ya existe un lugar con ese nombre") : RuntimeException(message)
+class DuplicateVehicleException(message: String = "Ya existe un vehículo con ese nombre") : RuntimeException(message)
+class InvalidVehicleTypeException(message: String = "Tipo de vehículo no válido") : RuntimeException(message)
+class InvalidConsumptionException(message: String = "Consumo no válido") : RuntimeException(message)
+class ReservedVehicleNameException(message: String = "Nombre reservado") : RuntimeException(message)
 
