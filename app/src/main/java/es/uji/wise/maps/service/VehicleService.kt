@@ -62,4 +62,11 @@ class VehicleService(
         vehicleRepository.save(session.email, nuevoVehiculo)
         return nuevoVehiculo
     }
+
+    /**
+     * HU-10: Consultar la lista de vehículos
+     */
+    fun getVehicles(): List<Vehicle> {
+        throw NotImplementedError("Not implemented")
+    }
 }
