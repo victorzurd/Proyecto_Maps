@@ -6,13 +6,17 @@ import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
 import es.uji.wise.maps.repository.InMemoryUserRepository
+import es.uji.wise.maps.repository.InMemoryVehicleRepository
 import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.UserRepository
+import es.uji.wise.maps.repository.VehicleRepository
 import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.PlaceService
 import es.uji.wise.maps.service.SessionManager
+import es.uji.wise.maps.service.VehicleService
 import es.uji.wise.maps.ui.auth.AuthViewModel
 import es.uji.wise.maps.ui.places.PlacesViewModel
+import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
 
 /**
  * Contenedor de inyección de dependencias manual de Wise Maps.
@@ -52,10 +56,12 @@ class WiseAppContainer(
             )
         )
     ),
+    val vehicleRepository: VehicleRepository = InMemoryVehicleRepository(),
     val sessionManager: SessionManager = SessionManager()
 ) {
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager)
+    val vehicleService: VehicleService = VehicleService(vehicleRepository, sessionManager)
 
     val authViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -73,6 +79,16 @@ class WiseAppContainer(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return PlacesViewModel(
                 placeService = placeService,
+                sessionManager = sessionManager
+            ) as T
+        }
+    }
+
+    val vehiclesViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return VehiclesViewModel(
+                vehicleService = vehicleService,
                 sessionManager = sessionManager
             ) as T
         }

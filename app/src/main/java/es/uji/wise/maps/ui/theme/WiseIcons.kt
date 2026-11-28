@@ -227,6 +227,23 @@ object WiseIcons {
         }
     }
 
+    val DirectionsCar: ImageVector by lazy {
+        icon("WiseDirectionsCar") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(5f, 17f); lineTo(5f, 19f); arcTo(1f, 1f, 0f, false, false, 6f, 20f); lineTo(7f, 20f); arcTo(1f, 1f, 0f, false, false, 8f, 19f); lineTo(8f, 17f)
+                moveTo(16f, 17f); lineTo(16f, 19f); arcTo(1f, 1f, 0f, false, false, 17f, 20f); lineTo(18f, 20f); arcTo(1f, 1f, 0f, false, false, 19f, 19f); lineTo(19f, 17f)
+                moveTo(4f, 11f); lineTo(6f, 5f); lineTo(18f, 5f); lineTo(20f, 11f)
+                moveTo(3f, 11f); lineTo(21f, 11f); arcTo(2f, 2f, 0f, false, true, 23f, 13f); lineTo(23f, 16f); arcTo(1f, 1f, 0f, false, true, 22f, 17f); lineTo(2f, 17f); arcTo(1f, 1f, 0f, false, true, 1f, 16f); lineTo(1f, 13f); arcTo(2f, 2f, 0f, false, true, 3f, 11f)
+                close()
+            }
+        }
+    }
+
     val Close: ImageVector by lazy {
         icon("WiseClose") {
             path(
