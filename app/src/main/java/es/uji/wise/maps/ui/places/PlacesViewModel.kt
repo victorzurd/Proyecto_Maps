@@ -21,7 +21,8 @@ data class PlacesUiState(
     val selectedLat: Double? = 39.99450,
     val selectedLon: Double? = -0.06880,
     val focusedPlace: PlaceOfInterest? = null,
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val placePendingDeletion: PlaceOfInterest? = null
 )
 
 /**
@@ -216,6 +217,12 @@ class PlacesViewModel(
             )
         }
     }
+
+    fun requestPlaceDeletion(place: PlaceOfInterest): Unit = TODO("HU-08: solicitar el borrado")
+
+    fun cancelPlaceDeletion(): Unit = TODO("HU-08: cancelar el borrado")
+
+    fun confirmPlaceDeletion(): Unit = TODO("HU-08: confirmar el borrado")
 
     fun onSessionChanged(isAuthenticated: Boolean) {
         if (isAuthenticated) {

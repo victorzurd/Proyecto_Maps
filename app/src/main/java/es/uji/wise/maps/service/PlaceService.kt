@@ -40,6 +40,8 @@ class PlaceService(
         return place
     }
 
+    fun deletePlace(nombre: String): Unit = TODO("HU-08: eliminar un lugar de interés")
+
     /**
      * HU-07: Consulta de la lista de lugares de inter├®s
      */

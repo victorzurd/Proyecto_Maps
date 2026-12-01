@@ -23,5 +23,8 @@ class InMemoryPlaceRepository(
         val list = placesByUser.getOrPut(userEmail) { mutableListOf() }
         list.add(place)
     }
+
+    override fun deleteByName(userEmail: String, nombre: String): Boolean =
+        TODO("HU-08: eliminar un lugar del catálogo")
 }
 
