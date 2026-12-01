@@ -102,7 +102,7 @@ fun WiseMapsApp(
                         }
                         Column {
                             Text(
-                                text = "Wise Maps",
+                                text = if (currentDestination == WiseDestination.MAP) "Añadir POI" else "Wise Maps",
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
@@ -191,11 +191,13 @@ fun WiseMapsApp(
 
             WiseDestination.MAP -> MapScreen(
                 uiState = placesState,
+                onEntryModeChange = placesViewModel::onEntryModeChange,
+                onToponymChange = placesViewModel::onToponymChange,
+                onSearchToponym = placesViewModel::searchToponym,
                 onMapClick = placesViewModel::onMapCoordinateSelected,
                 onPlaceNameChange = placesViewModel::onPlaceNameChange,
                 onLatitudeChange = placesViewModel::onLatitudeChange,
                 onLongitudeChange = placesViewModel::onLongitudeChange,
-                onApplyPreset = placesViewModel::applyPreset,
                 onAddPlace = placesViewModel::addPlace,
                 onDismissBanner = placesViewModel::dismissBanner,
                 modifier = screenModifier
