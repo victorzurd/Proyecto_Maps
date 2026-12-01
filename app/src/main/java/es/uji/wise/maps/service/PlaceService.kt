@@ -1,6 +1,7 @@
 package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DuplicatePlaceException
+import es.uji.wise.maps.model.GeocodingUnavailableException
 import es.uji.wise.maps.model.InvalidCoordinatesException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.UnauthorizedActionException
@@ -9,7 +10,8 @@ import java.util.Locale
 
 class PlaceService(
     private val placeRepository: PlaceRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val mapProvider: MapProvider = MapProvider { throw GeocodingUnavailableException() }
 ) {
     /**
      * HU-05: Alta de lugar de intes por coordenadas
@@ -39,6 +41,13 @@ class PlaceService(
         placeRepository.save(session.email, place)
         return place
     }
+
+    suspend fun addPlaceByToponym(toponimo: String): PlaceOfInterest =
+        throw NotImplementedError("HU-06: alta de lugar por topónimo")
+
+    suspend fun resolveToponym(toponimo: String): PlaceOfInterest =
+        throw NotImplementedError("HU-06: resolución del topónimo")
+
 
     /**
      * HU-07: Consulta de la lista de lugares de inter├®s
