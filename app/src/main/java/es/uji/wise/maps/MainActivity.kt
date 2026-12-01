@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import es.uji.wise.maps.service.AndroidGeocoderMapProvider
 import es.uji.wise.maps.service.AndroidSessionStore
+import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.ui.WiseAppContainer
 import es.uji.wise.maps.ui.WiseMapsApp
@@ -15,7 +17,12 @@ class MainActivity : ComponentActivity() {
         WiseAppContainer(
             sessionManager = SessionManager(
                 sessionStore = AndroidSessionStore(applicationContext)
-            )
+            ),
+            mapProvider = if (BuildConfig.ORS_API_KEY.isBlank()) {
+                AndroidGeocoderMapProvider(applicationContext)
+            } else {
+                OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY)
+            }
         )
     }
 

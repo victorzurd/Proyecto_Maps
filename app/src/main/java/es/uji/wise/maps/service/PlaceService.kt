@@ -4,6 +4,7 @@ import es.uji.wise.maps.model.DuplicatePlaceException
 import es.uji.wise.maps.model.GeocodingUnavailableException
 import es.uji.wise.maps.model.InvalidCoordinatesException
 import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.model.ToponymNotFoundException
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.repository.PlaceRepository
 import java.util.Locale
@@ -42,12 +43,27 @@ class PlaceService(
         return place
     }
 
-    suspend fun addPlaceByToponym(toponimo: String): PlaceOfInterest =
-        throw NotImplementedError("HU-06: alta de lugar por topónimo")
+    /** HU-06: resuelve un topónimo y guarda el primer resultado. */
+    suspend fun addPlaceByToponym(toponimo: String): PlaceOfInterest {
+        val resolved = resolveToponym(toponimo)
+        return addPlaceByCoordinates(resolved.nombre, resolved.latitud, resolved.longitud)
+    }
 
-    suspend fun resolveToponym(toponimo: String): PlaceOfInterest =
-        throw NotImplementedError("HU-06: resolución del topónimo")
+    suspend fun resolveToponym(toponimo: String): PlaceOfInterest {
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
+        if (toponimo.isBlank()) throw ToponymNotFoundException()
 
+        val coordinates = mapProvider.geocode(toponimo.trim()).firstOrNull()
+        if (sessionManager.sesionActiva !== session) throw UnauthorizedActionException()
+        if (coordinates == null) throw ToponymNotFoundException()
+
+        return PlaceOfInterest(
+            nombre = toponimo,
+            latitud = coordinates.latitude,
+            longitud = coordinates.longitude
+        )
+    }
 
     /**
      * HU-07: Consulta de la lista de lugares de inter├®s
