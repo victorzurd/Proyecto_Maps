@@ -2,6 +2,7 @@ package es.uji.wise.maps.repository
 
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.model.normalizedPlaceName
 
 class InMemoryUserRepository(initialUsers: List<User> = emptyList()) : UserRepository {
     private val users = initialUsers.toMutableList()
@@ -17,14 +18,26 @@ class InMemoryPlaceRepository(
     initialPlaces: Map<String, List<PlaceOfInterest>> = emptyMap()
 ) : PlaceRepository {
     private val placesByUser = initialPlaces.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
     override fun findAllByUser(userEmail: String): List<PlaceOfInterest> =
         placesByUser[userEmail]?.toList() ?: emptyList()
+
+    @Synchronized
     override fun save(userEmail: String, place: PlaceOfInterest) {
         val list = placesByUser.getOrPut(userEmail) { mutableListOf() }
         list.add(place)
     }
 
-    override fun deleteByName(userEmail: String, nombre: String): Boolean =
-        TODO("HU-08: eliminar un lugar del catálogo")
+    @Synchronized
+    override fun deleteByName(userEmail: String, nombre: String): Boolean {
+        val places = placesByUser[userEmail] ?: return false
+        val normalizedName = nombre.normalizedPlaceName()
+        val index = places.indexOfFirst { it.nombre.normalizedPlaceName() == normalizedName }
+        if (index == -1) return false
+
+        places.removeAt(index)
+        return true
+    }
 }
 
