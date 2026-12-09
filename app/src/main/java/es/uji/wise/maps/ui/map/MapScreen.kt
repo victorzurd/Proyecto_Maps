@@ -1,233 +1,241 @@
 package es.uji.wise.maps.ui.map
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.ui.components.StatusBannerCard
+import es.uji.wise.maps.ui.places.PlaceEntryMode
 import es.uji.wise.maps.ui.places.PlacesUiState
 import es.uji.wise.maps.ui.theme.WiseIcons
-import es.uji.wise.maps.ui.theme.WiseOrange
-import es.uji.wise.maps.ui.theme.WisePlum
-import es.uji.wise.maps.ui.theme.WiseTeal
+import java.util.Locale
 
 @Composable
 fun MapScreen(
     uiState: PlacesUiState,
+    onEntryModeChange: (PlaceEntryMode) -> Unit,
+    onToponymChange: (String) -> Unit,
+    onSearchToponym: () -> Unit,
     onMapClick: (lat: Double, lon: Double) -> Unit,
     onPlaceNameChange: (String) -> Unit,
     onLatitudeChange: (String) -> Unit,
     onLongitudeChange: (String) -> Unit,
-    onApplyPreset: (nombre: String, lat: Double, lon: Double) -> Unit,
     onAddPlace: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val byToponym = uiState.entryMode == PlaceEntryMode.TOPONYM
+    val resolved = uiState.resolvedToponym
+    val mapPlace = if (byToponym && uiState.toponymInput.isNotEmpty()) resolved else uiState.focusedPlace
+    val latitude = if (byToponym) mapPlace?.latitud else uiState.selectedLat
+    val longitude = if (byToponym) mapPlace?.longitud else uiState.selectedLon
+    val focusManager = LocalFocusManager.current
+    val canSearch = uiState.toponymInput.isNotBlank() && !uiState.isSearchingToponym
+    val search = {
+        focusManager.clearFocus()
+        onSearchToponym()
+    }
+    val colors = MaterialTheme.colorScheme
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.tertiary,
+        unfocusedBorderColor = colors.outline.copy(alpha = 0.6f),
+        focusedContainerColor = colors.surface,
+        unfocusedContainerColor = colors.surface
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(310.dp)
-                .clip(MaterialTheme.shapes.large)
-        ) {
-            WiseMapView(
-                places = uiState.places,
-                selectedLat = uiState.selectedLat,
-                selectedLon = uiState.selectedLon,
-                focusedPlace = uiState.focusedPlace,
-                onMapClick = onMapClick,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp),
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                shadowElevation = 3.dp
+        Surface(color = colors.tertiaryContainer, shape = CircleShape) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "Toca el mapa · ${uiState.latitudeInput}, ${uiState.longitudeInput}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(10.dp),
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                shadowElevation = 3.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LegendDot(color = WiseTeal, label = "Guardados (${uiState.places.size})")
-                    LegendDot(color = WisePlum, borderColor = WiseOrange, label = "Selección")
+                PlaceEntryMode.entries.forEach { mode ->
+                    val active = mode == uiState.entryMode
+                    TextButton(
+                        onClick = {
+                            focusManager.clearFocus()
+                            onEntryModeChange(mode)
+                        },
+                        modifier = Modifier.weight(1f).semantics {
+                            selected = active
+                            role = Role.Tab
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = if (active) colors.surface else colors.tertiaryContainer,
+                            contentColor = if (active) colors.tertiary else colors.onTertiaryContainer
+                        )
+                    ) {
+                        Text(if (mode == PlaceEntryMode.TOPONYM) "Por topónimo" else "Por coordenadas")
+                    }
                 }
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AssistChip(
-                onClick = { onApplyPreset("Universitat Jaume I", 39.9945, -0.0688) },
-                label = { Text("UJI Castellón") }
+        if (byToponym) {
+            OutlinedTextField(
+                value = uiState.toponymInput,
+                onValueChange = onToponymChange,
+                label = { Text("Topónimo") },
+                placeholder = { Text("Ej. Valencia, España") },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (uiState.toponymInput.isNotEmpty()) {
+                            IconButton(onClick = { onToponymChange("") }) {
+                                Icon(WiseIcons.Close, contentDescription = "Borrar topónimo")
+                            }
+                        }
+                        TextButton(onClick = search, enabled = canSearch) {
+                            Text(if (uiState.isSearchingToponym) "Buscando…" else "Buscar")
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { if (canSearch) search() }),
+                colors = fieldColors,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
             )
-            AssistChip(
-                onClick = { onApplyPreset("Castellón de la Plana", 39.9864, -0.0513) },
-                label = { Text("Castellón Centro") }
-            )
-            AssistChip(
-                onClick = { onApplyPreset("Valencia", 39.4699, -0.3763) },
-                label = { Text("Valencia") }
-            )
+        } else {
+            Card(colors = CardDefaults.cardColors(containerColor = colors.surface)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Entrada numérica directa", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.latitudeInput,
+                            onValueChange = onLatitudeChange,
+                            label = { Text("Latitud") },
+                            singleLine = true,
+                            isError = uiState.latitudeInput.isNotBlank() && uiState.selectedLat == null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = uiState.longitudeInput,
+                            onValueChange = onLongitudeChange,
+                            label = { Text("Longitud") },
+                            singleLine = true,
+                            isError = uiState.longitudeInput.isNotBlank() && uiState.selectedLon == null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         }
 
         uiState.banner?.let { banner ->
             StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
         }
 
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
-        ) {
+        Card(colors = CardDefaults.cardColors(containerColor = colors.surface)) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Nuevo lugar por coordenadas (HU-05)",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                OutlinedTextField(
-                    value = uiState.placeName,
-                    onValueChange = onPlaceNameChange,
-                    label = { Text("Nombre del lugar") },
-                    placeholder = { Text("Ej. Biblioteca UJI") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = uiState.latitudeInput,
-                        onValueChange = onLatitudeChange,
-                        label = { Text("Latitud") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        "Ubicación georreferenciada",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    OutlinedTextField(
-                        value = uiState.longitudeInput,
-                        onValueChange = onLongitudeChange,
-                        label = { Text("Longitud") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (latitude != null && longitude != null) {
+                        Surface(color = colors.tertiaryContainer, shape = CircleShape) {
+                            Text(
+                                String.format(Locale.US, "%.4f°  %.4f°", latitude, longitude),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onTertiaryContainer
+                            )
+                        }
+                    }
                 }
-
-                Button(
-                    onClick = onAddPlace,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Icon(
-                        imageVector = WiseIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Guardar lugar de interés")
-                }
+                WiseMapView(
+                    places = uiState.places,
+                    selectedLat = latitude,
+                    selectedLon = longitude,
+                    focusedPlace = mapPlace,
+                    onMapClick = { lat, lon -> if (!byToponym) onMapClick(lat, lon) },
+                    modifier = Modifier.fillMaxWidth().height(204.dp).clip(MaterialTheme.shapes.medium)
+                )
             }
         }
-    }
-}
 
-@Composable
-private fun LegendDot(
-    color: Color,
-    label: String,
-    borderColor: Color? = null
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(borderColor ?: Color.White)
-                .padding(1.5.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Card(colors = CardDefaults.cardColors(containerColor = colors.surface)) {
+            OutlinedTextField(
+                value = if (byToponym) uiState.toponymPlaceName else uiState.placeName,
+                onValueChange = onPlaceNameChange,
+                label = { Text("Nombre del POI") },
+                placeholder = { Text(if (byToponym) resolved?.nombre ?: "Opcional" else "Ej. Biblioteca UJI") },
+                singleLine = true,
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth().padding(12.dp)
+            )
+        }
+
+        Button(
+            onClick = {
+                focusManager.clearFocus()
+                onAddPlace()
+            },
+            enabled = !byToponym || resolved != null,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.tertiary,
+                contentColor = colors.onTertiary
+            ),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Text("Guardar lugar de interés")
+        }
     }
 }

@@ -2,6 +2,7 @@ package es.uji.wise.maps.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
@@ -11,6 +12,8 @@ import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
 import es.uji.wise.maps.service.AuthService
+import es.uji.wise.maps.service.MapProvider
+import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.PlaceService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.VehicleService
@@ -57,10 +60,11 @@ class WiseAppContainer(
         )
     ),
     val vehicleRepository: VehicleRepository = InMemoryVehicleRepository(),
-    val sessionManager: SessionManager = SessionManager()
+    val sessionManager: SessionManager = SessionManager(),
+    mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY)
 ) {
     val authService: AuthService = AuthService(userRepository, sessionManager)
-    val placeService: PlaceService = PlaceService(placeRepository, sessionManager)
+    val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
     val vehicleService: VehicleService = VehicleService(vehicleRepository, sessionManager)
 
     val authViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
