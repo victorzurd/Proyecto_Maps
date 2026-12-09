@@ -62,4 +62,20 @@ class VehicleService(
         vehicleRepository.save(session.email, nuevoVehiculo)
         return nuevoVehiculo
     }
+
+    /**
+     * HU-10: Consultar la lista de vehículos
+     */
+    fun getVehicles(): List<Vehicle> {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) {
+            throw UnauthorizedActionException("Acción no autorizada")
+        }
+
+        return vehicleRepository.findAllByUser(session.email)
+            .sortedWith(
+                compareByDescending<Vehicle> { it.favorito }
+                    .thenBy { it.ordenAlta }
+            )
+    }
 }
