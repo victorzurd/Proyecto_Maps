@@ -8,4 +8,10 @@ class UnauthorizedActionException(message: String = "Acción no autorizada") : R
 class InvalidCoordinatesException(message: String = "Coordenadas fuera de rango válido") : RuntimeException(message)
 class DuplicatePlaceException(message: String = "Ya existe un lugar con ese nombre") : RuntimeException(message)
 class PlaceNotFoundException : RuntimeException("Lugar de interés no encontrado")
+class ToponymNotFoundException : RuntimeException("Topónimo no encontrado")
+class GeocodingUnavailableException : RuntimeException("Servicio de geocodificación no disponible")
+class DuplicateVehicleException(message: String = "Ya existe un vehículo con ese nombre") : RuntimeException(message)
+class InvalidVehicleTypeException(message: String = "Tipo de vehículo no válido") : RuntimeException(message)
+class InvalidConsumptionException(message: String = "Consumo no válido") : RuntimeException(message)
+class ReservedVehicleNameException(message: String = "Nombre reservado") : RuntimeException(message)
 
