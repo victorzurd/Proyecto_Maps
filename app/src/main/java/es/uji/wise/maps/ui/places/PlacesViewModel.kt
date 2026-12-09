@@ -1,32 +1,43 @@
 package es.uji.wise.maps.ui.places
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.service.PlaceService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.ui.components.BannerKind
 import es.uji.wise.maps.ui.components.StatusBanner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.Locale
+
+enum class PlaceEntryMode { TOPONYM, COORDINATES }
 
 data class PlacesUiState(
     val places: List<PlaceOfInterest> = emptyList(),
+    val entryMode: PlaceEntryMode = PlaceEntryMode.TOPONYM,
     val placeName: String = "",
+    val toponymInput: String = "",
+    val toponymPlaceName: String = "",
+    val resolvedToponym: PlaceOfInterest? = null,
+    val isSearchingToponym: Boolean = false,
     val latitudeInput: String = "39.99450",
     val longitudeInput: String = "-0.06880",
     val selectedLat: Double? = 39.99450,
     val selectedLon: Double? = -0.06880,
     val focusedPlace: PlaceOfInterest? = null,
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val placePendingDeletion: PlaceOfInterest? = null
 )
 
 /**
- * ViewModel MVVM para gestión de lugares de interés de Iteración 1:
- * HU-05 (Alta por coordenadas) y HU-07 (Consulta ordenada de lugares).
+ * Estado y acciones de alta y consulta de lugares de interés.
  */
 class PlacesViewModel(
     private val placeService: PlaceService,
@@ -35,9 +46,53 @@ class PlacesViewModel(
 
     private val _uiState = MutableStateFlow(PlacesUiState())
     val uiState: StateFlow<PlacesUiState> = _uiState.asStateFlow()
+    private var toponymSearch: Job? = null
+
+    fun onEntryModeChange(mode: PlaceEntryMode) {
+        if (_uiState.value.entryMode == mode) return
+        toponymSearch?.cancel()
+        _uiState.update { it.copy(entryMode = mode, isSearchingToponym = false, banner = null) }
+    }
+
+    fun onToponymChange(value: String) {
+        toponymSearch?.cancel()
+        _uiState.update {
+            it.copy(toponymInput = value, resolvedToponym = null, isSearchingToponym = false, banner = null)
+        }
+    }
+
+    fun searchToponym() {
+        val query = _uiState.value.toponymInput.trim()
+        if (query.isEmpty() || _uiState.value.isSearchingToponym) return
+
+        _uiState.update { it.copy(resolvedToponym = null, isSearchingToponym = true, banner = null) }
+        toponymSearch = viewModelScope.launch {
+            try {
+                val resolved = placeService.resolveToponym(query)
+                _uiState.update { it.copy(resolvedToponym = resolved, isSearchingToponym = false) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: RuntimeException) {
+                _uiState.update {
+                    it.copy(
+                        isSearchingToponym = false,
+                        banner = StatusBanner(
+                            message = ex.message ?: "No se pudo buscar el topónimo.",
+                            kind = BannerKind.ERROR
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     fun onPlaceNameChange(value: String) {
-        _uiState.update { it.copy(placeName = value) }
+        _uiState.update {
+            when (it.entryMode) {
+                PlaceEntryMode.TOPONYM -> it.copy(toponymPlaceName = value)
+                PlaceEntryMode.COORDINATES -> it.copy(placeName = value)
+            }
+        }
     }
 
     fun onLatitudeChange(value: String) {
@@ -72,23 +127,15 @@ class PlacesViewModel(
         }
     }
 
-    fun applyPreset(nombre: String, lat: Double, lon: Double) {
-        val previewPlace = PlaceOfInterest(nombre = nombre, latitud = lat, longitud = lon)
-        _uiState.update {
-            it.copy(
-                placeName = nombre,
-                latitudeInput = formatCoordinate(lat),
-                longitudeInput = formatCoordinate(lon),
-                selectedLat = lat,
-                selectedLon = lon,
-                focusedPlace = previewPlace,
-                banner = null
-            )
-        }
-    }
-
     fun addPlace() {
         val state = _uiState.value
+        if (state.entryMode == PlaceEntryMode.TOPONYM) {
+            val resolved = state.resolvedToponym ?: return
+            val nombre = state.toponymPlaceName.trim().ifEmpty { resolved.nombre }
+            savePlace(nombre, resolved.latitud, resolved.longitud)
+            return
+        }
+
         val nombre = state.placeName.trim()
         val lat = parseCoordinate(state.latitudeInput)
         val lon = parseCoordinate(state.longitudeInput)
@@ -117,6 +164,10 @@ class PlacesViewModel(
             return
         }
 
+        savePlace(nombre, lat, lon)
+    }
+
+    private fun savePlace(nombre: String, lat: Double, lon: Double) {
         try {
             val saved = placeService.addPlaceByCoordinates(
                 nombre = nombre,
@@ -127,24 +178,24 @@ class PlacesViewModel(
                 .getOrElse { _uiState.value.places + saved }
 
             _uiState.update {
-                it.copy(
+                val cleared = when (it.entryMode) {
+                    PlaceEntryMode.TOPONYM -> it.copy(
+                        toponymInput = "",
+                        toponymPlaceName = "",
+                        resolvedToponym = null
+                    )
+                    PlaceEntryMode.COORDINATES -> it.copy(placeName = "")
+                }
+                cleared.copy(
                     places = updatedList,
-                    placeName = "",
                     selectedLat = saved.latitud,
                     selectedLon = saved.longitud,
+                    latitudeInput = formatCoordinate(saved.latitud),
+                    longitudeInput = formatCoordinate(saved.longitud),
                     focusedPlace = saved,
                     banner = StatusBanner(
                         message = "Lugar \"${saved.nombre}\" guardado correctamente.",
                         kind = BannerKind.SUCCESS
-                    )
-                )
-            }
-        } catch (_: NotImplementedError) {
-            _uiState.update {
-                it.copy(
-                    banner = StatusBanner(
-                        message = "HU-05 (Alta por coordenadas) pendiente de fusionar la rama h-05 en it-01.",
-                        kind = BannerKind.INFO
                     )
                 )
             }
@@ -206,8 +257,11 @@ class PlacesViewModel(
     }
 
     fun focusPlace(place: PlaceOfInterest) {
+        toponymSearch?.cancel()
         _uiState.update {
             it.copy(
+                entryMode = PlaceEntryMode.COORDINATES,
+                isSearchingToponym = false,
                 focusedPlace = place,
                 selectedLat = place.latitud,
                 selectedLon = place.longitud,
@@ -218,10 +272,51 @@ class PlacesViewModel(
     }
 
     fun onSessionChanged(isAuthenticated: Boolean) {
+        toponymSearch?.cancel()
+        _uiState.value = PlacesUiState()
         if (isAuthenticated) {
             refreshPlaces(silentIfNotLoggedIn = false)
-        } else {
-            _uiState.update { it.copy(places = emptyList(), banner = null) }
+        }
+    }
+
+    fun requestPlaceDeletion(place: PlaceOfInterest) {
+        _uiState.update { it.copy(placePendingDeletion = place) }
+    }
+
+    fun cancelPlaceDeletion() {
+        _uiState.update { it.copy(placePendingDeletion = null) }
+    }
+
+    fun confirmPlaceDeletion() {
+        val place = _uiState.value.placePendingDeletion ?: return
+        try {
+            placeService.deletePlace(place.nombre)
+            _uiState.update { state ->
+                val wasFocused = state.focusedPlace == place
+                val wasSelected = wasFocused &&
+                    state.selectedLat == place.latitud && state.selectedLon == place.longitud
+                state.copy(
+                    places = state.places - place,
+                    focusedPlace = state.focusedPlace.takeUnless { wasFocused },
+                    selectedLat = state.selectedLat.takeUnless { wasSelected },
+                    selectedLon = state.selectedLon.takeUnless { wasSelected },
+                    placePendingDeletion = null,
+                    banner = StatusBanner(
+                        message = "Lugar \"${place.nombre}\" eliminado correctamente.",
+                        kind = BannerKind.SUCCESS
+                    )
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    placePendingDeletion = null,
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo eliminar el lugar de interés.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
         }
     }
 
