@@ -25,3 +25,15 @@ class InMemoryPlaceRepository(
     }
 }
 
+class InMemoryVehicleRepository(
+    initialVehicles: Map<String, List<es.uji.wise.maps.model.Vehicle>> = emptyMap()
+) : VehicleRepository {
+    private val vehiclesByUser = initialVehicles.mapValues { it.value.toMutableList() }.toMutableMap()
+    override fun findAllByUser(userEmail: String): List<es.uji.wise.maps.model.Vehicle> =
+        vehiclesByUser[userEmail]?.toList() ?: emptyList()
+    override fun save(userEmail: String, vehicle: es.uji.wise.maps.model.Vehicle) {
+        val list = vehiclesByUser.getOrPut(userEmail) { mutableListOf() }
+        list.add(vehicle)
+    }
+}
+
