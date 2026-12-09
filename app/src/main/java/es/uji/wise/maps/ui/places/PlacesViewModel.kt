@@ -32,7 +32,8 @@ data class PlacesUiState(
     val selectedLat: Double? = 39.99450,
     val selectedLon: Double? = -0.06880,
     val focusedPlace: PlaceOfInterest? = null,
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val placePendingDeletion: PlaceOfInterest? = null
 )
 
 /**
@@ -275,6 +276,47 @@ class PlacesViewModel(
         _uiState.value = PlacesUiState()
         if (isAuthenticated) {
             refreshPlaces(silentIfNotLoggedIn = false)
+        }
+    }
+
+    fun requestPlaceDeletion(place: PlaceOfInterest) {
+        _uiState.update { it.copy(placePendingDeletion = place) }
+    }
+
+    fun cancelPlaceDeletion() {
+        _uiState.update { it.copy(placePendingDeletion = null) }
+    }
+
+    fun confirmPlaceDeletion() {
+        val place = _uiState.value.placePendingDeletion ?: return
+        try {
+            placeService.deletePlace(place.nombre)
+            _uiState.update { state ->
+                val wasFocused = state.focusedPlace == place
+                val wasSelected = wasFocused &&
+                    state.selectedLat == place.latitud && state.selectedLon == place.longitud
+                state.copy(
+                    places = state.places - place,
+                    focusedPlace = state.focusedPlace.takeUnless { wasFocused },
+                    selectedLat = state.selectedLat.takeUnless { wasSelected },
+                    selectedLon = state.selectedLon.takeUnless { wasSelected },
+                    placePendingDeletion = null,
+                    banner = StatusBanner(
+                        message = "Lugar \"${place.nombre}\" eliminado correctamente.",
+                        kind = BannerKind.SUCCESS
+                    )
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    placePendingDeletion = null,
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo eliminar el lugar de interés.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
         }
     }
 

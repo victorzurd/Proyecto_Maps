@@ -217,6 +217,9 @@ fun WiseMapsApp(
                     placesViewModel.focusPlace(place)
                     currentDestination = WiseDestination.MAP
                 },
+                onRequestDelete = placesViewModel::requestPlaceDeletion,
+                onConfirmDelete = placesViewModel::confirmPlaceDeletion,
+                onCancelDelete = placesViewModel::cancelPlaceDeletion,
                 onGoToMap = { currentDestination = WiseDestination.MAP },
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = placesViewModel::dismissBanner,

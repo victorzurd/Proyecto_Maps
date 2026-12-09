@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,9 @@ fun PlacesScreen(
     isAuthenticated: Boolean,
     onRefresh: () -> Unit,
     onSelectPlaceOnMap: (PlaceOfInterest) -> Unit,
+    onRequestDelete: (PlaceOfInterest) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
     onGoToMap: () -> Unit,
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -105,18 +110,36 @@ fun PlacesScreen(
                 ) { place ->
                     PlaceCard(
                         place = place,
-                        onShowOnMap = { onSelectPlaceOnMap(place) }
+                        onShowOnMap = { onSelectPlaceOnMap(place) },
+                        onDelete = { onRequestDelete(place) }
                     )
                 }
             }
         }
+    }
+
+    uiState.placePendingDeletion?.let { place ->
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("¿Eliminar lugar?") },
+            text = { Text("Se eliminará \"${place.nombre}\" de tus lugares.") },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDelete) { Text("Cancelar") }
+            }
+        )
     }
 }
 
 @Composable
 private fun PlaceCard(
     place: PlaceOfInterest,
-    onShowOnMap: () -> Unit
+    onShowOnMap: () -> Unit,
+    onDelete: () -> Unit
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -187,11 +210,16 @@ private fun PlaceCard(
                 )
             }
 
-            FilledTonalButton(
-                onClick = onShowOnMap,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text("Mapa")
+            Column(horizontalAlignment = Alignment.End) {
+                FilledTonalButton(
+                    onClick = onShowOnMap,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text("Mapa")
+                }
+                TextButton(onClick = onDelete) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

@@ -7,6 +7,7 @@ class NoActiveSessionException(message: String = "No hay sesión activa para cer
 class UnauthorizedActionException(message: String = "Acción no autorizada") : RuntimeException(message)
 class InvalidCoordinatesException(message: String = "Coordenadas fuera de rango válido") : RuntimeException(message)
 class DuplicatePlaceException(message: String = "Ya existe un lugar con ese nombre") : RuntimeException(message)
+class PlaceNotFoundException : RuntimeException("Lugar de interés no encontrado")
 class ToponymNotFoundException : RuntimeException("Topónimo no encontrado")
 class GeocodingUnavailableException : RuntimeException("Servicio de geocodificación no disponible")
 class DuplicateVehicleException(message: String = "Ya existe un vehículo con ese nombre") : RuntimeException(message)
