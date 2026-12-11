@@ -16,13 +16,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+data class VehicleEditDraft(
+    val vehicle: Vehicle,
+    val name: String,
+    val energy: String?,
+    val consumption: String
+)
+
 data class VehiclesUiState(
     val vehicles: List<Vehicle> = emptyList(),
     val nameInput: String = "",
     val tipoInput: String = "coche",
     val tipoEnergiaInput: String = "combustible",
     val consumoInput: String = "6.5",
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val editDraft: VehicleEditDraft? = null
 )
 
 class VehiclesViewModel(
@@ -32,6 +40,14 @@ class VehiclesViewModel(
 
     private val _uiState = MutableStateFlow(VehiclesUiState())
     val uiState: StateFlow<VehiclesUiState> = _uiState.asStateFlow()
+
+    fun startEditing(vehicle: Vehicle): Unit = TODO("HU-11")
+
+    fun changeEditDraft(draft: VehicleEditDraft): Unit = TODO("HU-11")
+
+    fun cancelEditing(): Unit = TODO("HU-11")
+
+    fun saveEdit(): Unit = TODO("HU-11")
 
     fun onNameChange(value: String) {
         _uiState.update { it.copy(nameInput = value) }

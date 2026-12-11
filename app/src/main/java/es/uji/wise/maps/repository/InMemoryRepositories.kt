@@ -2,6 +2,7 @@ package es.uji.wise.maps.repository
 
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.normalizedPlaceName
 
 class InMemoryUserRepository(initialUsers: List<User> = emptyList()) : UserRepository {
@@ -42,14 +43,22 @@ class InMemoryPlaceRepository(
 }
 
 class InMemoryVehicleRepository(
-    initialVehicles: Map<String, List<es.uji.wise.maps.model.Vehicle>> = emptyMap()
+    initialVehicles: Map<String, List<Vehicle>> = emptyMap(),
+    initialDefaultMobility: Map<String, String> = emptyMap()
 ) : VehicleRepository {
     private val vehiclesByUser = initialVehicles.mapValues { it.value.toMutableList() }.toMutableMap()
-    override fun findAllByUser(userEmail: String): List<es.uji.wise.maps.model.Vehicle> =
+    private val defaultMobilityByUser = initialDefaultMobility.toMutableMap()
+
+    override fun findAllByUser(userEmail: String): List<Vehicle> =
         vehiclesByUser[userEmail]?.toList() ?: emptyList()
-    override fun save(userEmail: String, vehicle: es.uji.wise.maps.model.Vehicle) {
+    override fun save(userEmail: String, vehicle: Vehicle) {
         val list = vehiclesByUser.getOrPut(userEmail) { mutableListOf() }
         list.add(vehicle)
     }
+
+    override fun update(userEmail: String, current: Vehicle, updated: Vehicle): Boolean =
+        TODO("HU-11")
+
+    override fun findDefaultMobility(userEmail: String): String? = defaultMobilityByUser[userEmail]
 }
 

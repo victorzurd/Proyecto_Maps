@@ -16,6 +16,13 @@ class VehicleService(
 ) {
     private val nombresReservados = setOf("bicicleta", "a pie")
 
+    fun updateVehicle(
+        nombreActual: String,
+        nombre: String,
+        tipoEnergia: String?,
+        consumoMedio: Double?
+    ): Vehicle = TODO("HU-11")
+
     /**
      * HU-09: Dar de alta un vehículo
      */
