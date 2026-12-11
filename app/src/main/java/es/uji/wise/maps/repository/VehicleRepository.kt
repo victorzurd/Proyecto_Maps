@@ -5,4 +5,9 @@ import es.uji.wise.maps.model.Vehicle
 interface VehicleRepository {
     fun findAllByUser(userEmail: String): List<Vehicle>
     fun save(userEmail: String, vehicle: Vehicle)
+
+    /** Replaces the expected vehicle and updates its default-mobility reference in one operation. */
+    fun update(userEmail: String, current: Vehicle, updated: Vehicle): Boolean
+
+    fun findDefaultMobility(userEmail: String): String?
 }
