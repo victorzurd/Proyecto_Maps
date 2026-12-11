@@ -14,4 +14,5 @@ class DuplicateVehicleException(message: String = "Ya existe un vehículo con es
 class InvalidVehicleTypeException(message: String = "Tipo de vehículo no válido") : RuntimeException(message)
 class InvalidConsumptionException(message: String = "Consumo no válido") : RuntimeException(message)
 class ReservedVehicleNameException(message: String = "Nombre reservado") : RuntimeException(message)
+class InvalidRouteCriterionException : RuntimeException("Criterio de ruta no válido")
 
