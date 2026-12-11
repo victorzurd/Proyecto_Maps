@@ -1,5 +1,9 @@
 package es.uji.wise.maps.model
 
+import java.util.Locale
+
+internal fun String.normalizedVehicleName(): String = trim().lowercase(Locale.ROOT)
+
 enum class TipoVehiculo(val valor: String) {
     COCHE("coche"),
     BICICLETA("bicicleta"),

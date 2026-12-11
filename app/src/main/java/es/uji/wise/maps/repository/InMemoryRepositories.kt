@@ -1,9 +1,11 @@
 package es.uji.wise.maps.repository
 
+import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.normalizedPlaceName
+import es.uji.wise.maps.model.normalizedVehicleName
 
 class InMemoryUserRepository(initialUsers: List<User> = emptyList()) : UserRepository {
     private val users = initialUsers.toMutableList()
@@ -49,16 +51,41 @@ class InMemoryVehicleRepository(
     private val vehiclesByUser = initialVehicles.mapValues { it.value.toMutableList() }.toMutableMap()
     private val defaultMobilityByUser = initialDefaultMobility.toMutableMap()
 
+    @Synchronized
     override fun findAllByUser(userEmail: String): List<Vehicle> =
         vehiclesByUser[userEmail]?.toList() ?: emptyList()
+
+    @Synchronized
     override fun save(userEmail: String, vehicle: Vehicle) {
         val list = vehiclesByUser.getOrPut(userEmail) { mutableListOf() }
+        val name = vehicle.nombre.normalizedVehicleName()
+        if (list.any { it.nombre.normalizedVehicleName() == name }) {
+            throw DuplicateVehicleException()
+        }
         list.add(vehicle)
     }
 
-    override fun update(userEmail: String, current: Vehicle, updated: Vehicle): Boolean =
-        TODO("HU-11")
+    @Synchronized
+    override fun update(userEmail: String, current: Vehicle, updated: Vehicle): Boolean {
+        val vehicles = vehiclesByUser[userEmail] ?: return false
+        val index = vehicles.indexOf(current)
+        if (index == -1) return false
 
+        val newName = updated.nombre.normalizedVehicleName()
+        val conflict = vehicles.withIndex().any { (position, vehicle) ->
+            position != index && vehicle.nombre.normalizedVehicleName() == newName
+        }
+        if (conflict) throw DuplicateVehicleException()
+
+        vehicles[index] = updated
+        val defaultMobility = defaultMobilityByUser[userEmail]?.normalizedVehicleName()
+        if (defaultMobility == current.nombre.normalizedVehicleName()) {
+            defaultMobilityByUser[userEmail] = updated.nombre
+        }
+        return true
+    }
+
+    @Synchronized
     override fun findDefaultMobility(userEmail: String): String? = defaultMobilityByUser[userEmail]
 }
 
