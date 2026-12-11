@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import es.uji.wise.maps.repository.AndroidRoutePreferencesRepository
 import es.uji.wise.maps.service.AndroidGeocoderMapProvider
 import es.uji.wise.maps.service.AndroidSessionStore
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
@@ -22,7 +23,8 @@ class MainActivity : ComponentActivity() {
                 AndroidGeocoderMapProvider(applicationContext)
             } else {
                 OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY)
-            }
+            },
+            routePreferencesRepository = AndroidRoutePreferencesRepository(applicationContext)
         )
     }
 

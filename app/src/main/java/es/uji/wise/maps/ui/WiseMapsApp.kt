@@ -40,6 +40,8 @@ import es.uji.wise.maps.ui.auth.AuthViewModel
 import es.uji.wise.maps.ui.map.MapScreen
 import es.uji.wise.maps.ui.places.PlacesScreen
 import es.uji.wise.maps.ui.places.PlacesViewModel
+import es.uji.wise.maps.ui.preferences.RoutePreferencesCard
+import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.theme.WiseIcons
 import es.uji.wise.maps.ui.theme.WiseOrange
 import es.uji.wise.maps.ui.theme.WisePlum
@@ -192,7 +194,14 @@ fun WiseMapsApp(
                 onLogout = authViewModel::logout,
                 onGoToMap = { currentDestination = WiseDestination.MAP },
                 onDismissBanner = authViewModel::dismissBanner,
-                modifier = screenModifier
+                modifier = screenModifier,
+                preferencesContent = { email ->
+                    val preferencesViewModel: RoutePreferencesViewModel = viewModel(
+                        key = "route-preferences-$email",
+                        factory = appContainer.routePreferencesViewModelFactory
+                    )
+                    RoutePreferencesCard(preferencesViewModel)
+                }
             )
 
             WiseDestination.MAP -> MapScreen(

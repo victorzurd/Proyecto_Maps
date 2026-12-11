@@ -72,7 +72,8 @@ fun AuthScreen(
     onLogout: () -> Unit,
     onGoToMap: () -> Unit,
     onDismissBanner: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    preferencesContent: @Composable (String) -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -119,6 +120,7 @@ fun AuthScreen(
                 onGoToMap = onGoToMap,
                 onLogout = onLogout
             )
+            preferencesContent(session.email)
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(CircleShape).background(AuthTab).padding(4.dp),
