@@ -76,7 +76,51 @@ class ElectricCostStrategy(
     }
 }
 
+/**
+ * Estrategia base para calcular calorías (kcal) según peso y factor de actividad (HU-15):
+ * Calorías (kcal) = distancia_km * peso_kg * factor
+ */
+open class CalorieCostStrategy(
+    private val factorKcalPerKgKm: Double,
+    private val weightKg: Double = DEFAULT_WEIGHT_KG
+) : CostCalculationStrategy {
+
+    fun calculate(distanciaKm: Double): RouteCost {
+        if (!distanciaKm.isFinite() || distanciaKm <= 0.0) {
+            throw es.uji.wise.maps.model.InvalidRouteDistanceException()
+        }
+        if (!weightKg.isFinite() || weightKg <= 0.0) {
+            throw es.uji.wise.maps.model.InvalidBodyWeightException()
+        }
+        val rawCalories = distanciaKm * weightKg * factorKcalPerKgKm
+        return RouteCost(
+            valor = roundToTwoDecimals(rawCalories),
+            unidad = CostUnit.KCAL,
+            precioUnitarioAplicado = weightKg,
+            etiquetaUnidadPrecio = "kg"
+        )
+    }
+
+    override fun calculate(distanciaKm: Double, vehicle: Vehicle): RouteCost =
+        calculate(distanciaKm)
+
+    companion object {
+        const val DEFAULT_WEIGHT_KG = 70.0
+    }
+}
+
+/** Estrategia de calorías a pie (HU-15): factor 0.5 kcal/kg/km. */
+class WalkingCaloriesStrategy(
+    weightKg: Double = DEFAULT_WEIGHT_KG
+) : CalorieCostStrategy(factorKcalPerKgKm = 0.5, weightKg = weightKg)
+
+/** Estrategia de calorías en bicicleta (HU-15): factor 0.3 kcal/kg/km. */
+class CyclingCaloriesStrategy(
+    weightKg: Double = DEFAULT_WEIGHT_KG
+) : CalorieCostStrategy(factorKcalPerKgKm = 0.3, weightKg = weightKg)
+
 private fun roundToTwoDecimals(value: Double): Double =
     BigDecimal.valueOf(value)
         .setScale(2, RoundingMode.HALF_UP)
         .toDouble()
+
