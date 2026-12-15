@@ -14,4 +14,8 @@ class DuplicateVehicleException(message: String = "Ya existe un vehículo con es
 class InvalidVehicleTypeException(message: String = "Tipo de vehículo no válido") : RuntimeException(message)
 class InvalidConsumptionException(message: String = "Consumo no válido") : RuntimeException(message)
 class ReservedVehicleNameException(message: String = "Nombre reservado") : RuntimeException(message)
+class RouteNotCalculatedException(message: String = "No hay ruta calculada") : RuntimeException(message)
+class InvalidRouteDistanceException(message: String = "La distancia de la ruta debe ser mayor que 0") : RuntimeException(message)
+class InvalidVehicleForCostException(message: String = "El vehículo debe ser un coche con energía y consumo medio válidos") : RuntimeException(message)
+class EnergyPriceUnavailableException(message: String = "Servicio de precios de energía no disponible") : RuntimeException(message)
 

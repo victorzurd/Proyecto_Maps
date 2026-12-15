@@ -15,8 +15,14 @@ import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.PlaceService
+import es.uji.wise.maps.service.RouteCostService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.VehicleService
+import es.uji.wise.maps.service.pricing.DatosGobFuelPriceAdapter
+import es.uji.wise.maps.service.pricing.ElectricityPriceProvider
+import es.uji.wise.maps.service.pricing.EnergyPriceCache
+import es.uji.wise.maps.service.pricing.FuelPriceProvider
+import es.uji.wise.maps.service.pricing.ReeElectricityPriceAdapter
 import es.uji.wise.maps.ui.auth.AuthViewModel
 import es.uji.wise.maps.ui.places.PlacesViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
@@ -61,11 +67,20 @@ class WiseAppContainer(
     ),
     val vehicleRepository: VehicleRepository = InMemoryVehicleRepository(),
     val sessionManager: SessionManager = SessionManager(),
-    mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY)
+    mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY),
+    fuelPriceProvider: FuelPriceProvider = DatosGobFuelPriceAdapter(),
+    electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
+    energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance
 ) {
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
     val vehicleService: VehicleService = VehicleService(vehicleRepository, sessionManager)
+    val routeCostService: RouteCostService = RouteCostService(
+        sessionManager = sessionManager,
+        fuelPriceProvider = fuelPriceProvider,
+        electricityPriceProvider = electricityPriceProvider,
+        priceCache = energyPriceCache
+    )
 
     val authViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
