@@ -17,8 +17,33 @@ class ReservedVehicleNameException(message: String = "Nombre reservado") : Runti
 class RouteNotCalculatedException(message: String = "No hay ruta calculada") : RuntimeException(message)
 class InvalidRouteDistanceException(message: String = "La distancia de la ruta debe ser mayor que 0") : RuntimeException(message)
 class InvalidVehicleForCostException(message: String = "El vehículo debe ser un coche con energía y consumo medio válidos") : RuntimeException(message)
-class EnergyPriceUnavailableException(message: String = "Servicio de precios de energía no disponible") : RuntimeException(message)
+class EnergyPriceUnavailableException(
+    message: String = "Servicio de precios de energía no disponible",
+    cause: Throwable? = null
+) : RuntimeException(message, cause)
 class VehicleNotFoundException : RuntimeException("Vehículo no encontrado")
 class InvalidVehicleDataException(message: String) : RuntimeException(message)
 class InvalidRouteCriterionException(message: String = "Criterio de ruta no válido") : RuntimeException(message)
+class OriginPlaceNotFoundException(message: String = "Lugar de origen no registrado") : RuntimeException(message)
+class DestinationPlaceNotFoundException(message: String = "Lugar de destino no registrado") : RuntimeException(message)
+class InvalidMobilityException(message: String = "Modo de movilidad no válido") : RuntimeException(message)
+class MissingMobilityException(message: String = "Falta movilidad") : RuntimeException(message)
+class SameRoutePlaceException(
+    message: String = "El origen y el destino no pueden ser el mismo lugar"
+) : RuntimeException(message)
+class RouteServiceUnavailableException(
+    message: String = "Servicio de rutas no disponible",
+    cause: Throwable? = null
+) : RuntimeException(message, cause)
+class RouteNotFoundException(message: String = "No se ha encontrado ninguna ruta") : RuntimeException(message)
+class RouteVehicleNotFoundException(message: String = "Vehículo no encontrado") : RuntimeException(message)
+class VehicleMobilityMismatchException(
+    message: String = "El vehículo no corresponde al modo de movilidad"
+) : RuntimeException(message)
+class InvalidRouteVehicleEnergyException(
+    message: String = "El vehículo debe tener un tipo de energía específico para calcular el coste"
+) : RuntimeException(message)
+class InvalidRouteVehicleConsumptionException(
+    message: String = "El vehículo debe tener un consumo positivo para calcular el coste"
+) : RuntimeException(message)
 
