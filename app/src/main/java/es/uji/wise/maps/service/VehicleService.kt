@@ -112,4 +112,18 @@ class VehicleService(
                     .thenBy { it.ordenAlta }
             )
     }
+
+    /**
+     * HU-21: Consultar el vehículo o modo de transporte por defecto
+     */
+    fun getDefaultMobility(): String? {
+        throw NotImplementedError("Pendiente de implementar en HU-21")
+    }
+
+    /**
+     * HU-21: Establecer el vehículo o modo de transporte por defecto
+     */
+    fun setDefaultMobility(mobility: String?): String {
+        throw NotImplementedError("Pendiente de implementar en HU-21")
+    }
 }

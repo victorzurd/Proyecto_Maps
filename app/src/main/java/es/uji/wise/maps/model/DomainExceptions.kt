@@ -46,4 +46,7 @@ class InvalidRouteVehicleEnergyException(
 class InvalidRouteVehicleConsumptionException(
     message: String = "El vehículo debe tener un consumo positivo para calcular el coste"
 ) : RuntimeException(message)
+class InvalidDefaultMobilityException(
+    message: String = "Vehículo o modo de transporte no válido"
+) : RuntimeException(message)
 

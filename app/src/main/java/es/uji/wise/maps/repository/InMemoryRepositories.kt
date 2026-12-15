@@ -87,5 +87,10 @@ class InMemoryVehicleRepository(
 
     @Synchronized
     override fun findDefaultMobility(userEmail: String): String? = defaultMobilityByUser[userEmail]
+
+    @Synchronized
+    override fun saveDefaultMobility(userEmail: String, mobility: String) {
+        defaultMobilityByUser[userEmail] = mobility
+    }
 }
 
