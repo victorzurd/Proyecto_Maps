@@ -6,9 +6,11 @@ import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
+import es.uji.wise.maps.repository.InMemoryRoutePreferencesRepository
 import es.uji.wise.maps.repository.InMemoryUserRepository
 import es.uji.wise.maps.repository.InMemoryVehicleRepository
 import es.uji.wise.maps.repository.PlaceRepository
+import es.uji.wise.maps.repository.RoutePreferencesRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
 import es.uji.wise.maps.service.AuthService
@@ -16,6 +18,7 @@ import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.PlaceService
 import es.uji.wise.maps.service.RouteCostService
+import es.uji.wise.maps.service.RoutePreferencesService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.VehicleService
 import es.uji.wise.maps.service.pricing.DatosGobFuelPriceAdapter
@@ -25,6 +28,7 @@ import es.uji.wise.maps.service.pricing.FuelPriceProvider
 import es.uji.wise.maps.service.pricing.ReeElectricityPriceAdapter
 import es.uji.wise.maps.ui.auth.AuthViewModel
 import es.uji.wise.maps.ui.places.PlacesViewModel
+import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
 
 /**
@@ -70,7 +74,8 @@ class WiseAppContainer(
     mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY),
     fuelPriceProvider: FuelPriceProvider = DatosGobFuelPriceAdapter(),
     electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
-    energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance
+    energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
+    routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository()
 ) {
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
@@ -81,6 +86,13 @@ class WiseAppContainer(
         electricityPriceProvider = electricityPriceProvider,
         priceCache = energyPriceCache
     )
+    val routePreferencesService = RoutePreferencesService(routePreferencesRepository, sessionManager)
+
+    val routePreferencesViewModelFactory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            RoutePreferencesViewModel(routePreferencesService) as T
+    }
 
     val authViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

@@ -20,4 +20,5 @@ class InvalidVehicleForCostException(message: String = "El vehículo debe ser un
 class EnergyPriceUnavailableException(message: String = "Servicio de precios de energía no disponible") : RuntimeException(message)
 class VehicleNotFoundException : RuntimeException("Vehículo no encontrado")
 class InvalidVehicleDataException(message: String) : RuntimeException(message)
+class InvalidRouteCriterionException(message: String = "Criterio de ruta no válido") : RuntimeException(message)
 
