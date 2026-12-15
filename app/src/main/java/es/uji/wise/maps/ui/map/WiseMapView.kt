@@ -32,19 +32,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.model.Route
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 private const val MAP_STYLE_LIGHT_URL = "https://tiles.openfreemap.org/styles/liberty"
@@ -53,6 +60,8 @@ private const val SAVED_PLACES_SOURCE_ID = "wise-saved-places-source"
 private const val SAVED_PLACES_LAYER_ID = "wise-saved-places-layer"
 private const val SELECTED_POINT_SOURCE_ID = "wise-selected-point-source"
 private const val SELECTED_POINT_LAYER_ID = "wise-selected-point-layer"
+private const val ROUTE_SOURCE_ID = "wise-route-source"
+private const val ROUTE_LAYER_ID = "wise-route-layer"
 
 private val DEFAULT_CENTER_UJI = LatLng(39.9945, -0.0688)
 private const val DEFAULT_ZOOM = 14.0
@@ -69,6 +78,7 @@ fun WiseMapView(
     selectedLon: Double?,
     focusedPlace: PlaceOfInterest?,
     onMapClick: (lat: Double, lon: Double) -> Unit,
+    route: Route? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -142,10 +152,39 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(map, styleLoaded, places, selectedLat, selectedLon) {
+    LaunchedEffect(map, styleLoaded, places, selectedLat, selectedLon, route) {
         val readyMap = map ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
         val style = readyMap.style ?: return@LaunchedEffect
+
+        val routeFeatures = route?.trayecto
+            ?.takeIf { it.size >= 2 }
+            ?.let { coordinates ->
+                listOf(
+                    Feature.fromGeometry(
+                        LineString.fromLngLats(
+                            coordinates.map { coordinate ->
+                                Point.fromLngLat(coordinate.longitude, coordinate.latitude)
+                            }
+                        )
+                    )
+                )
+            }
+            .orEmpty()
+        val routeCollection = FeatureCollection.fromFeatures(routeFeatures)
+        val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
+        if (routeSource == null) {
+            style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, routeCollection))
+            style.addLayer(
+                LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
+                    lineColor(AndroidColor.parseColor("#B80D48")),
+                    lineWidth(5f),
+                    lineOpacity(0.9f)
+                )
+            )
+        } else {
+            routeSource.setGeoJson(routeCollection)
+        }
 
         val savedFeatures = places.map { place ->
             Feature.fromGeometry(Point.fromLngLat(place.longitud, place.latitud))
@@ -198,6 +237,26 @@ fun WiseMapView(
                 14.5
             )
         )
+    }
+
+    LaunchedEffect(map, styleLoaded, route) {
+        val readyMap = map ?: return@LaunchedEffect
+        val coordinates = route?.trayecto.orEmpty()
+        if (!styleLoaded || coordinates.isEmpty()) return@LaunchedEffect
+
+        mapView.post {
+            if (coordinates.size == 1) {
+                val point = coordinates.first()
+                readyMap.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), 13.5)
+                )
+            } else {
+                val bounds = LatLngBounds.Builder().apply {
+                    coordinates.forEach { include(LatLng(it.latitude, it.longitude)) }
+                }.build()
+                runCatching { readyMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 36)) }
+            }
+        }
     }
 
     Box(modifier = modifier) {
