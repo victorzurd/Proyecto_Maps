@@ -46,4 +46,10 @@ class InvalidRouteVehicleEnergyException(
 class InvalidRouteVehicleConsumptionException(
     message: String = "El vehículo debe tener un consumo positivo para calcular el coste"
 ) : RuntimeException(message)
+class InvalidMobilityForCaloriesException(
+    message: String = "El cálculo de calorías solo aplica a rutas a pie o en bicicleta"
+) : RuntimeException(message)
+class InvalidBodyWeightException(
+    message: String = "El peso corporal debe ser mayor que 0"
+) : RuntimeException(message)
 

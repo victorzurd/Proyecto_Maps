@@ -69,4 +69,20 @@ class RouteCostService(
 
         return FuelCostStrategy(fuelType, fuelPriceProvider, priceCache)
     }
+
+    /**
+     * HU-15: Calcular el coste en calorías (kcal) de una ruta a pie o en bicicleta.
+     */
+    fun calculateCaloriesRouteCost(
+        route: RouteSummary?,
+        mobility: String? = null,
+        weightKg: Double = DEFAULT_WEIGHT_KG
+    ): RouteCost {
+        throw NotImplementedError("Not implemented")
+    }
+
+    companion object {
+        const val DEFAULT_WEIGHT_KG = 70.0
+    }
 }
+
