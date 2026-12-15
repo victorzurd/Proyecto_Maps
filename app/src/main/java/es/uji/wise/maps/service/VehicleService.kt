@@ -2,8 +2,10 @@ package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.InvalidConsumptionException
+import es.uji.wise.maps.model.InvalidDefaultMobilityException
 import es.uji.wise.maps.model.InvalidVehicleDataException
 import es.uji.wise.maps.model.InvalidVehicleTypeException
+import es.uji.wise.maps.model.MobilityMode
 import es.uji.wise.maps.model.ReservedVehicleNameException
 import es.uji.wise.maps.model.TipoEnergia
 import es.uji.wise.maps.model.TipoVehiculo
@@ -19,6 +21,7 @@ class VehicleService(
     private val sessionManager: SessionManager
 ) {
     private val nombresReservados = setOf("bicicleta", "a pie")
+    private val modosGeneralesDefecto = setOf(MobilityMode.BICICLETA.valor, MobilityMode.A_PIE.valor)
 
     /**
      * HU-09: Dar de alta un vehículo
@@ -111,5 +114,44 @@ class VehicleService(
                 compareByDescending<Vehicle> { it.favorito }
                     .thenBy { it.ordenAlta }
             )
+    }
+
+    /**
+     * HU-21: Consultar el vehículo o modo de transporte por defecto
+     */
+    fun getDefaultMobility(): String? {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) {
+            throw UnauthorizedActionException()
+        }
+
+        return vehicleRepository.findDefaultMobility(session.email)
+    }
+
+    /**
+     * HU-21: Establecer el vehículo o modo de transporte por defecto
+     */
+    @Synchronized
+    fun setDefaultMobility(mobility: String?): String {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) {
+            throw UnauthorizedActionException()
+        }
+
+        val cleanValue = mobility?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw InvalidDefaultMobilityException()
+        val normalizedValue = cleanValue.normalizedVehicleName()
+
+        val canonicalValue = if (normalizedValue in modosGeneralesDefecto) {
+            normalizedValue
+        } else {
+            vehicleRepository.findAllByUser(session.email)
+                .firstOrNull { it.nombre.normalizedVehicleName() == normalizedValue }
+                ?.nombre
+                ?: throw InvalidDefaultMobilityException()
+        }
+
+        vehicleRepository.saveDefaultMobility(session.email, canonicalValue)
+        return canonicalValue
     }
 }

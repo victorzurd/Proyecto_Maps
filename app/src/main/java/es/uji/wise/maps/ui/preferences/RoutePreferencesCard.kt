@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.uji.wise.maps.model.MobilityMode
 import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.ui.components.StatusBannerCard
 
@@ -27,6 +29,14 @@ import es.uji.wise.maps.ui.components.StatusBannerCard
 fun RoutePreferencesCard(viewModel: RoutePreferencesViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refresh() }
+
+    val mobilityOptions = buildList {
+        add(MobilityMode.A_PIE.valor to "A pie")
+        add(MobilityMode.BICICLETA.valor to "Bicicleta")
+        state.vehicles.forEach { vehicle ->
+            add(vehicle.nombre to "${vehicle.nombre} (${vehicle.tipo})")
+        }
+    }
 
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -54,6 +64,38 @@ fun RoutePreferencesCard(viewModel: RoutePreferencesViewModel) {
                     ) {
                         RadioButton(selected = selected, onClick = null, enabled = state.selected != null)
                         Text(routeType.value.replaceFirstChar { it.uppercase() })
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Text("Transporte por defecto", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = state.defaultMobility?.let { "Actual: $it" }
+                    ?: "Sin transporte por defecto configurado",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(Modifier.selectableGroup()) {
+                for ((value, label) in mobilityOptions) {
+                    val selected = state.defaultMobility?.equals(value, ignoreCase = true) == true
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(
+                                selected = selected,
+                                enabled = state.selected != null,
+                                role = Role.RadioButton,
+                                onClick = { viewModel.selectDefaultMobility(value) }
+                            )
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected, onClick = null, enabled = state.selected != null)
+                        Text(label)
                     }
                 }
             }

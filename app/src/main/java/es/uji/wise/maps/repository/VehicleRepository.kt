@@ -10,4 +10,5 @@ interface VehicleRepository {
     fun update(userEmail: String, current: Vehicle, updated: Vehicle): Boolean
 
     fun findDefaultMobility(userEmail: String): String?
+    fun saveDefaultMobility(userEmail: String, mobility: String)
 }

@@ -88,13 +88,27 @@ class RouteViewModel(
         val defaultCriterion = storedRouteType?.let(RouteType::fromValue) ?: RouteType.FASTEST
 
         _uiState.update { state ->
+            val preferencesChanged =
+                !defaultMobility.equals(state.defaultMobility, ignoreCase = true) ||
+                    defaultCriterion != state.defaultCriterion
             val updated = state.copy(
                 defaultMobility = defaultMobility,
                 defaultCriterion = defaultCriterion
             )
-            if (applyToSelection) {
+            if (applyToSelection || preferencesChanged) {
+                val matchedVehicle = defaultMobility?.let { preferred ->
+                    val target = preferred.normalizedVehicleName()
+                    runCatching { vehicleRepository.findAllByUser(email) }
+                        .getOrDefault(emptyList())
+                        .firstOrNull { it.nombre.normalizedVehicleName() == target }
+                }
+                val resolvedMobility = defaultMobility?.let(MobilityMode::fromString)
+                    ?: matchedVehicle?.tipo?.let(MobilityMode::fromString)
+                    ?: MobilityMode.COCHE
                 updated.copy(
-                    mobility = defaultMobility?.let(MobilityMode::fromString) ?: MobilityMode.COCHE,
+                    mobility = resolvedMobility,
+                    vehicleName = matchedVehicle?.nombre
+                        ?: if (resolvedMobility == MobilityMode.COCHE) state.vehicleName else null,
                     criterion = defaultCriterion
                 )
             } else {
@@ -126,9 +140,12 @@ class RouteViewModel(
         _uiState.update { state ->
             if (state.mobility != MobilityMode.COCHE) return@update state
             val cars = vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
+            val preferredCar = state.defaultMobility?.let { preferred ->
+                cars.firstOrNull { it.nombre.equals(preferred, ignoreCase = true) }?.nombre
+            }
             val selectedVehicle = state.vehicleName?.takeIf { selected ->
                 cars.any { it.nombre.equals(selected, ignoreCase = true) }
-            } ?: cars.firstOrNull()?.nombre
+            } ?: preferredCar ?: cars.firstOrNull()?.nombre
             if (selectedVehicle == state.vehicleName) state else state.copy(vehicleName = selectedVehicle)
         }
     }

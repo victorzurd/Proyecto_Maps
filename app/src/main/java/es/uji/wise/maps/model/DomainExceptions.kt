@@ -52,4 +52,7 @@ class InvalidMobilityForCaloriesException(
 class InvalidBodyWeightException(
     message: String = "El peso corporal debe ser mayor que 0"
 ) : RuntimeException(message)
+class InvalidDefaultMobilityException(
+    message: String = "Vehículo o modo de transporte no válido"
+) : RuntimeException(message)
 
