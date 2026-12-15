@@ -2,11 +2,15 @@ package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.InvalidConsumptionException
+import es.uji.wise.maps.model.InvalidVehicleDataException
 import es.uji.wise.maps.model.InvalidVehicleTypeException
 import es.uji.wise.maps.model.ReservedVehicleNameException
+import es.uji.wise.maps.model.TipoEnergia
 import es.uji.wise.maps.model.TipoVehiculo
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
+import es.uji.wise.maps.model.VehicleNotFoundException
+import es.uji.wise.maps.model.normalizedVehicleName
 import es.uji.wise.maps.repository.VehicleRepository
 import java.util.Locale
 
@@ -31,7 +35,7 @@ class VehicleService(
         }
 
         val cleanName = nombre.trim()
-        val normalizedName = cleanName.lowercase(Locale.ROOT)
+        val normalizedName = cleanName.normalizedVehicleName()
 
         if (nombresReservados.contains(normalizedName)) {
             throw ReservedVehicleNameException()
@@ -45,7 +49,7 @@ class VehicleService(
         }
 
         val userVehicles = vehicleRepository.findAllByUser(session.email)
-        if (userVehicles.any { it.nombre.trim().lowercase(Locale.ROOT) == normalizedName }) {
+        if (userVehicles.any { it.nombre.normalizedVehicleName() == normalizedName }) {
             throw DuplicateVehicleException()
         }
 
@@ -61,6 +65,36 @@ class VehicleService(
 
         vehicleRepository.save(session.email, nuevoVehiculo)
         return nuevoVehiculo
+    }
+
+    /** HU-11: Update the editable fields of an existing vehicle. */
+    fun updateVehicle(
+        nombreActual: String,
+        nombre: String,
+        tipoEnergia: String?,
+        consumoMedio: Double?
+    ): Vehicle {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) throw UnauthorizedActionException()
+
+        val currentName = nombreActual.normalizedVehicleName()
+        val current = vehicleRepository.findAllByUser(session.email)
+            .find { it.nombre.normalizedVehicleName() == currentName }
+            ?: throw VehicleNotFoundException()
+
+        val cleanName = nombre.trim()
+        if (cleanName.isEmpty()) throw InvalidVehicleDataException("Introduce un nombre para el vehículo.")
+        if (cleanName.normalizedVehicleName() in nombresReservados) throw ReservedVehicleNameException()
+        if (consumoMedio != null && (!consumoMedio.isFinite() || consumoMedio <= 0.0)) {
+            throw InvalidConsumptionException()
+        }
+
+        val energy = tipoEnergia?.let {
+            TipoEnergia.fromString(it)?.valor ?: throw InvalidVehicleDataException("Tipo de energía no válido")
+        }
+        val updated = current.copy(nombre = cleanName, tipoEnergia = energy, consumoMedio = consumoMedio)
+        if (!vehicleRepository.update(session.email, current, updated)) throw VehicleNotFoundException()
+        return updated
     }
 
     /**

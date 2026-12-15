@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -27,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,10 @@ fun VehiclesScreen(
     onTipoEnergiaChange: (String) -> Unit,
     onConsumoChange: (String) -> Unit,
     onAddVehicle: () -> Unit,
+    onStartEditing: (Vehicle) -> Unit,
+    onEditDraftChange: (VehicleEditDraft) -> Unit,
+    onCancelEditing: () -> Unit,
+    onSaveEdit: () -> Unit,
     onRefresh: () -> Unit,
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -71,7 +79,7 @@ fun VehiclesScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Vehículos (HU-09 / HU-10)",
+                    text = "Vehículos",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
@@ -87,8 +95,10 @@ fun VehiclesScreen(
             }
         }
 
-        uiState.banner?.let { banner ->
-            StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
+        if (uiState.editDraft == null) {
+            uiState.banner?.let { banner ->
+                StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
+            }
         }
 
         if (!isAuthenticated) {
@@ -141,26 +151,11 @@ fun VehiclesScreen(
                     }
 
                     if (uiState.tipoInput == "coche") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = uiState.tipoEnergiaInput == "combustible",
-                                onClick = { onTipoEnergiaChange("combustible") },
-                                label = { Text("Combustible (L/100km)") }
-                            )
-                            FilterChip(
-                                selected = uiState.tipoEnergiaInput == "electricidad",
-                                onClick = { onTipoEnergiaChange("electricidad") },
-                                label = { Text("Eléctrico (kWh/100km)") }
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = uiState.consumoInput,
-                            onValueChange = onConsumoChange,
-                            label = { Text("Consumo medio") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                        VehicleEnergyFields(
+                            energy = uiState.tipoEnergiaInput,
+                            consumption = uiState.consumoInput,
+                            onEnergyChange = onTipoEnergiaChange,
+                            onConsumptionChange = onConsumoChange
                         )
                     }
 
@@ -197,16 +192,82 @@ fun VehiclesScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items = uiState.vehicles, key = { "${it.ordenAlta}-${it.nombre}" }) { v ->
-                        VehicleCard(vehicle = v)
+                        VehicleCard(vehicle = v, onEdit = { onStartEditing(v) })
                     }
                 }
             }
         }
     }
+
+    val editDraft = uiState.editDraft
+    if (isAuthenticated && editDraft != null) {
+        AlertDialog(
+            onDismissRequest = onCancelEditing,
+            title = { Text("Editar vehículo") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    uiState.banner?.let { banner ->
+                        StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
+                    }
+                    OutlinedTextField(
+                        value = editDraft.name,
+                        onValueChange = { onEditDraftChange(editDraft.copy(name = it)) },
+                        label = { Text("Nombre del vehículo") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    if (editDraft.vehicle.tipo == "coche") {
+                        VehicleEnergyFields(
+                            energy = editDraft.energy,
+                            consumption = editDraft.consumption,
+                            onEnergyChange = { onEditDraftChange(editDraft.copy(energy = it)) },
+                            onConsumptionChange = { onEditDraftChange(editDraft.copy(consumption = it)) }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onSaveEdit) { Text("Guardar cambios") } },
+            dismissButton = { TextButton(onClick = onCancelEditing) { Text("Cancelar") } }
+        )
+    }
 }
 
 @Composable
-private fun VehicleCard(vehicle: Vehicle) {
+private fun VehicleEnergyFields(
+    energy: String?,
+    consumption: String,
+    onEnergyChange: (String) -> Unit,
+    onConsumptionChange: (String) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = energy == "combustible",
+            onClick = { onEnergyChange("combustible") },
+            label = { Text("Combustible (L/100km)") },
+            modifier = Modifier.weight(1f)
+        )
+        FilterChip(
+            selected = energy == "electricidad",
+            onClick = { onEnergyChange("electricidad") },
+            label = { Text("Eléctrico (kWh/100km)") },
+            modifier = Modifier.weight(1f)
+        )
+    }
+    OutlinedTextField(
+        value = consumption,
+        onValueChange = onConsumptionChange,
+        label = { Text("Consumo medio") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+    )
+}
+
+@Composable
+private fun VehicleCard(vehicle: Vehicle, onEdit: () -> Unit) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -266,6 +327,7 @@ private fun VehicleCard(vehicle: Vehicle) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            TextButton(onClick = onEdit) { Text("Editar") }
         }
     }
 }

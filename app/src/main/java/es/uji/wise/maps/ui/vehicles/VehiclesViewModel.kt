@@ -16,13 +16,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+data class VehicleEditDraft(
+    val vehicle: Vehicle,
+    val name: String,
+    val energy: String?,
+    val consumption: String
+)
+
 data class VehiclesUiState(
     val vehicles: List<Vehicle> = emptyList(),
     val nameInput: String = "",
     val tipoInput: String = "coche",
     val tipoEnergiaInput: String = "combustible",
     val consumoInput: String = "6.5",
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val editDraft: VehicleEditDraft? = null
 )
 
 class VehiclesViewModel(
@@ -32,6 +40,62 @@ class VehiclesViewModel(
 
     private val _uiState = MutableStateFlow(VehiclesUiState())
     val uiState: StateFlow<VehiclesUiState> = _uiState.asStateFlow()
+
+    fun startEditing(vehicle: Vehicle) {
+        _uiState.update {
+            it.copy(
+                editDraft = VehicleEditDraft(
+                    vehicle = vehicle,
+                    name = vehicle.nombre,
+                    energy = vehicle.tipoEnergia,
+                    consumption = vehicle.consumoMedio?.toString().orEmpty()
+                ),
+                banner = null
+            )
+        }
+    }
+
+    fun changeEditDraft(draft: VehicleEditDraft) {
+        _uiState.update { state ->
+            if (state.editDraft?.vehicle != draft.vehicle) state
+            else state.copy(editDraft = draft, banner = null)
+        }
+    }
+
+    fun cancelEditing() {
+        _uiState.update { it.copy(editDraft = null, banner = null) }
+    }
+
+    fun saveEdit() {
+        val draft = _uiState.value.editDraft ?: return
+        val consumptionText = draft.consumption.trim().replace(',', '.')
+        val consumption = consumptionText.toDoubleOrNull()
+        if (consumptionText.isNotEmpty() && consumption == null) {
+            _uiState.update { it.copy(banner = StatusBanner("Consumo no válido", BannerKind.ERROR)) }
+            return
+        }
+
+        try {
+            val updated = vehicleService.updateVehicle(
+                nombreActual = draft.vehicle.nombre,
+                nombre = draft.name,
+                tipoEnergia = draft.energy,
+                consumoMedio = consumption
+            )
+            val vehicles = vehicleService.getVehicles()
+            _uiState.update {
+                it.copy(
+                    vehicles = vehicles,
+                    editDraft = null,
+                    banner = StatusBanner("Vehículo \"${updated.nombre}\" actualizado correctamente.", BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(banner = StatusBanner(ex.message ?: "Error al actualizar el vehículo", BannerKind.ERROR))
+            }
+        }
+    }
 
     fun onNameChange(value: String) {
         _uiState.update { it.copy(nameInput = value) }
@@ -124,7 +188,7 @@ class VehiclesViewModel(
         if (isAuthenticated) {
             refreshVehicles(silentIfNotLoggedIn = false)
         } else {
-            _uiState.update { it.copy(vehicles = emptyList(), banner = null) }
+            _uiState.update { it.copy(vehicles = emptyList(), editDraft = null, banner = null) }
         }
     }
 }

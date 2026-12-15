@@ -18,4 +18,6 @@ class RouteNotCalculatedException(message: String = "No hay ruta calculada") : R
 class InvalidRouteDistanceException(message: String = "La distancia de la ruta debe ser mayor que 0") : RuntimeException(message)
 class InvalidVehicleForCostException(message: String = "El vehículo debe ser un coche con energía y consumo medio válidos") : RuntimeException(message)
 class EnergyPriceUnavailableException(message: String = "Servicio de precios de energía no disponible") : RuntimeException(message)
+class VehicleNotFoundException : RuntimeException("Vehículo no encontrado")
+class InvalidVehicleDataException(message: String) : RuntimeException(message)
 
