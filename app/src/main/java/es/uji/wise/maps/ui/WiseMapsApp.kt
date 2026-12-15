@@ -40,6 +40,10 @@ import es.uji.wise.maps.ui.auth.AuthViewModel
 import es.uji.wise.maps.ui.map.MapScreen
 import es.uji.wise.maps.ui.places.PlacesScreen
 import es.uji.wise.maps.ui.places.PlacesViewModel
+import es.uji.wise.maps.ui.preferences.RoutePreferencesCard
+import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
+import es.uji.wise.maps.ui.routes.RouteScreen
+import es.uji.wise.maps.ui.routes.RouteViewModel
 import es.uji.wise.maps.ui.theme.WiseIcons
 import es.uji.wise.maps.ui.theme.WiseOrange
 import es.uji.wise.maps.ui.theme.WisePlum
@@ -52,6 +56,7 @@ enum class WiseDestination(
 ) {
     ACCOUNT("Cuenta", WiseIcons.Account),
     MAP("Mapa", WiseIcons.MapPin),
+    ROUTES("Ruta", WiseIcons.Route),
     PLACES("Lugares", WiseIcons.PlacesList),
     VEHICLES("Vehículos", WiseIcons.DirectionsCar)
 }
@@ -64,10 +69,12 @@ fun WiseMapsApp(
     val authViewModel: AuthViewModel = viewModel(factory = appContainer.authViewModelFactory)
     val placesViewModel: PlacesViewModel = viewModel(factory = appContainer.placesViewModelFactory)
     val vehiclesViewModel: VehiclesViewModel = viewModel(factory = appContainer.vehiclesViewModelFactory)
+    val routeViewModel: RouteViewModel = viewModel(factory = appContainer.routeViewModelFactory)
 
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     val placesState by placesViewModel.uiState.collectAsStateWithLifecycle()
     val vehiclesState by vehiclesViewModel.uiState.collectAsStateWithLifecycle()
+    val routeState by routeViewModel.uiState.collectAsStateWithLifecycle()
 
     val isAuthenticated = authState.activeSession?.autenticado == true
     var currentDestination by remember(authState.activeSession?.email) {
@@ -77,6 +84,15 @@ fun WiseMapsApp(
     LaunchedEffect(authState.activeSession?.email, isAuthenticated) {
         placesViewModel.onSessionChanged(isAuthenticated)
         vehiclesViewModel.onSessionChanged(isAuthenticated)
+        routeViewModel.onSessionChanged(isAuthenticated)
+    }
+
+    LaunchedEffect(placesState.places) {
+        routeViewModel.onPlacesChanged(placesState.places)
+    }
+
+    LaunchedEffect(vehiclesState.vehicles) {
+        routeViewModel.onVehiclesChanged(vehiclesState.vehicles)
     }
 
     Scaffold(
@@ -108,7 +124,11 @@ fun WiseMapsApp(
                         }
                         Column {
                             Text(
-                                text = if (currentDestination == WiseDestination.MAP) "Añadir POI" else "Wise Maps",
+                                text = when (currentDestination) {
+                                    WiseDestination.MAP -> "Añadir POI"
+                                    WiseDestination.ROUTES -> "Planificar ruta"
+                                    else -> "Wise Maps"
+                                },
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
@@ -154,6 +174,14 @@ fun WiseMapsApp(
                             if (destination == WiseDestination.PLACES) {
                                 placesViewModel.refreshPlaces(silentIfNotLoggedIn = false)
                             }
+                            if (destination == WiseDestination.VEHICLES) {
+                                vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false)
+                            }
+                            if (destination == WiseDestination.ROUTES) {
+                                placesViewModel.refreshPlaces(silentIfNotLoggedIn = false)
+                                vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false)
+                                routeViewModel.refreshPreferences()
+                            }
                         },
                         icon = {
                             Icon(
@@ -192,7 +220,14 @@ fun WiseMapsApp(
                 onLogout = authViewModel::logout,
                 onGoToMap = { currentDestination = WiseDestination.MAP },
                 onDismissBanner = authViewModel::dismissBanner,
-                modifier = screenModifier
+                modifier = screenModifier,
+                preferencesContent = { email ->
+                    val preferencesViewModel: RoutePreferencesViewModel = viewModel(
+                        key = "route-preferences-$email",
+                        factory = appContainer.routePreferencesViewModelFactory
+                    )
+                    RoutePreferencesCard(preferencesViewModel)
+                }
             )
 
             WiseDestination.MAP -> MapScreen(
@@ -206,6 +241,24 @@ fun WiseMapsApp(
                 onLongitudeChange = placesViewModel::onLongitudeChange,
                 onAddPlace = placesViewModel::addPlace,
                 onDismissBanner = placesViewModel::dismissBanner,
+                modifier = screenModifier
+            )
+
+            WiseDestination.ROUTES -> RouteScreen(
+                uiState = routeState,
+                places = placesState.places,
+                vehicles = vehiclesState.vehicles,
+                onOriginSelected = routeViewModel::onOriginSelected,
+                onDestinationSelected = routeViewModel::onDestinationSelected,
+                onSwapPlaces = routeViewModel::swapPlaces,
+                onMobilitySelected = routeViewModel::onMobilitySelected,
+                onVehicleSelected = routeViewModel::onVehicleSelected,
+                onCriterionSelected = routeViewModel::onCriterionSelected,
+                onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
+                onCalculateRoute = routeViewModel::calculateRoute,
+                onGoToPlaces = { currentDestination = WiseDestination.PLACES },
+                onGoToVehicles = { currentDestination = WiseDestination.VEHICLES },
+                onDismissBanner = routeViewModel::dismissBanner,
                 modifier = screenModifier
             )
 
@@ -234,6 +287,11 @@ fun WiseMapsApp(
                 onTipoEnergiaChange = vehiclesViewModel::onTipoEnergiaChange,
                 onConsumoChange = vehiclesViewModel::onConsumoChange,
                 onAddVehicle = vehiclesViewModel::addVehicle,
+                onStartEditing = vehiclesViewModel::startEditing,
+                onEditDraftChange = vehiclesViewModel::changeEditDraft,
+                onCancelEditing = vehiclesViewModel::cancelEditing,
+                onSaveEdit = vehiclesViewModel::saveEdit,
+                onSelectDefaultMobility = vehiclesViewModel::selectDefaultMobility,
                 onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = vehiclesViewModel::dismissBanner,

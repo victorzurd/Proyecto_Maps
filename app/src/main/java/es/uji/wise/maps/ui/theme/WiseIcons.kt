@@ -244,6 +244,26 @@ object WiseIcons {
         }
     }
 
+    val Route: ImageVector by lazy {
+        icon("WiseRoute") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(6f, 20f)
+                arcTo(2.5f, 2.5f, 0f, true, false, 6f, 15f)
+                arcTo(2.5f, 2.5f, 0f, true, false, 6f, 20f)
+                moveTo(18f, 9f)
+                arcTo(2.5f, 2.5f, 0f, true, false, 18f, 4f)
+                arcTo(2.5f, 2.5f, 0f, true, false, 18f, 9f)
+                moveTo(6f, 15f)
+                curveTo(6f, 10f, 18f, 14f, 18f, 9f)
+            }
+        }
+    }
+
     val Close: ImageVector by lazy {
         icon("WiseClose") {
             path(
