@@ -192,29 +192,41 @@ class RouteViewModel(
                 )
 
                 val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email
-                val car = if (
-                    calculated.coste == null &&
+                val routeCost = when {
+                    calculated.coste != null -> calculated.coste
                     calculated.movilidad == MobilityMode.COCHE.valor &&
-                    calculated.vehiculo != null &&
-                    email != null
-                ) {
-                    val target = calculated.vehiculo.normalizedVehicleName()
-                    vehicleRepository.findAllByUser(email).firstOrNull {
-                        it.nombre.normalizedVehicleName() == target
+                        calculated.vehiculo != null &&
+                        email != null -> {
+                        val target = calculated.vehiculo.normalizedVehicleName()
+                        val car = vehicleRepository.findAllByUser(email).firstOrNull {
+                            it.nombre.normalizedVehicleName() == target
+                        }
+                        car?.let {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    routeCostService.calculateCarRouteCost(
+                                        RouteSummary(calculated.distanciaKm, calculated.duracionMin, it)
+                                    )
+                                }.getOrNull()
+                            }
+                        }
                     }
-                } else {
-                    null
-                }
-                val carCost = car?.let {
-                    withContext(Dispatchers.IO) {
+                    calculated.movilidad == MobilityMode.A_PIE.valor ||
+                        calculated.movilidad == MobilityMode.BICICLETA.valor -> {
                         runCatching {
-                            routeCostService.calculateCarRouteCost(
-                                RouteSummary(calculated.distanciaKm, calculated.duracionMin, it)
+                            routeCostService.calculateCaloriesRouteCost(
+                                route = RouteSummary(calculated.distanciaKm, calculated.duracionMin),
+                                mobility = calculated.movilidad
                             )
                         }.getOrNull()
                     }
+                    else -> null
                 }
-                val routeForUi = if (carCost != null) calculated.copy(coste = carCost) else calculated
+                val routeForUi = if (routeCost != null && calculated.coste == null) {
+                    calculated.copy(coste = routeCost)
+                } else {
+                    calculated
+                }
 
                 _uiState.update {
                     it.copy(route = routeForUi, isCalculating = false, banner = null)
