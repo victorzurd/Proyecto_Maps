@@ -1,0 +1,507 @@
+package es.uji.wise.maps.ui.routes
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import es.uji.wise.maps.model.CostUnit
+import es.uji.wise.maps.model.MobilityMode
+import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.RouteCost
+import es.uji.wise.maps.model.RouteType
+import es.uji.wise.maps.model.Vehicle
+import es.uji.wise.maps.ui.components.StatusBannerCard
+import es.uji.wise.maps.ui.map.WiseMapView
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val SPANISH_LOCALE = Locale.forLanguageTag("es-ES")
+
+@Composable
+fun RouteScreen(
+    uiState: RouteUiState,
+    places: List<PlaceOfInterest>,
+    vehicles: List<Vehicle>,
+    onOriginSelected: (String) -> Unit,
+    onDestinationSelected: (String) -> Unit,
+    onSwapPlaces: () -> Unit,
+    onMobilitySelected: (MobilityMode) -> Unit,
+    onVehicleSelected: (String?) -> Unit,
+    onCriterionSelected: (RouteType) -> Unit,
+    onUseDefaultPreferencesChanged: (Boolean) -> Unit,
+    onCalculateRoute: () -> Unit,
+    onGoToPlaces: () -> Unit,
+    onGoToVehicles: () -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val carVehicles = remember(vehicles) {
+        vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
+    }
+    val defaultMobility = uiState.defaultMobility?.trim()
+    val canUseDefaultPreferences = defaultMobility?.let { preferred ->
+        MobilityMode.fromString(preferred) != null ||
+            vehicles.any { it.nombre.equals(preferred, ignoreCase = true) }
+    } == true
+    val samePlace = uiState.originName.isNotBlank() &&
+        uiState.originName.equals(uiState.destinationName, ignoreCase = true)
+    val requiresCar = !uiState.useDefaultPreferences &&
+        uiState.mobility == MobilityMode.COCHE &&
+        uiState.criterion == RouteType.CHEAPEST
+    val hasRequiredCar = !requiresCar || carVehicles.any {
+        it.nombre.equals(uiState.vehicleName, ignoreCase = true)
+    }
+    val hasPlaces = places.isNotEmpty()
+    val canCalculate = hasPlaces &&
+        uiState.originName.isNotBlank() &&
+        uiState.destinationName.isNotBlank() &&
+        !samePlace &&
+        hasRequiredCar &&
+        !uiState.isCalculating
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Planifica tu ruta", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Elige dos lugares guardados y cómo quieres desplazarte.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        uiState.banner?.let { StatusBannerCard(it, onDismissBanner) }
+
+        if (!hasPlaces) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Necesitas lugares guardados", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Guarda al menos dos lugares de interés para usarlos como origen y destino.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onGoToPlaces) { Text("Ir a mis lugares") }
+                }
+            }
+        }
+
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Trayecto", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                RouteSelectionField(
+                    label = "Origen",
+                    value = uiState.originName,
+                    options = places.map { it.nombre },
+                    enabled = hasPlaces,
+                    onSelected = onOriginSelected
+                )
+                RouteSelectionField(
+                    label = "Destino",
+                    value = uiState.destinationName,
+                    options = places.map { it.nombre },
+                    enabled = hasPlaces,
+                    onSelected = onDestinationSelected
+                )
+                if (places.size == 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "Guarda un segundo lugar para elegir un destino distinto.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        TextButton(onClick = onGoToPlaces) { Text("Añadir lugar") }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onSwapPlaces, enabled = hasPlaces && places.size > 1) {
+                        Text("Intercambiar origen y destino")
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                if (!uiState.useDefaultPreferences) {
+                    Text("Movilidad", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MobilityMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = uiState.mobility == mode,
+                                onClick = { onMobilitySelected(mode) },
+                                label = { Text(mode.label()) },
+                                modifier = Modifier.semantics {
+                                    selected = uiState.mobility == mode
+                                    role = Role.RadioButton
+                                }
+                            )
+                        }
+                    }
+
+                    if (uiState.mobility == MobilityMode.COCHE) {
+                        RouteSelectionField(
+                            label = "Coche (opcional)",
+                            value = uiState.vehicleName.orEmpty(),
+                            options = carVehicles.map { it.nombre },
+                            enabled = carVehicles.isNotEmpty(),
+                            onSelected = { selected -> onVehicleSelected(selected.takeIf(String::isNotEmpty)) },
+                            noneOption = "Sin vehículo"
+                        )
+                        if (carVehicles.isEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "La ruta rápida o corta no necesita un coche registrado.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                TextButton(onClick = onGoToVehicles) { Text("Añadir coche") }
+                            }
+                        }
+                    }
+
+                    Text("Criterio", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RouteType.entries.forEach { criterion ->
+                            FilterChip(
+                                selected = uiState.criterion == criterion,
+                                onClick = { onCriterionSelected(criterion) },
+                                label = { Text(criterion.label()) },
+                                modifier = Modifier.semantics {
+                                    selected = uiState.criterion == criterion
+                                    role = Role.RadioButton
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = "Se aplicarán tus preferencias: ${defaultMobility ?: "movilidad"} · " +
+                                "${uiState.defaultCriterion?.label() ?: "criterio predeterminado"}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                FilterChip(
+                    selected = uiState.useDefaultPreferences,
+                    onClick = { onUseDefaultPreferencesChanged(!uiState.useDefaultPreferences) },
+                    enabled = canUseDefaultPreferences && !uiState.isCalculating,
+                    label = { Text("Usar preferencias por defecto") },
+                    modifier = Modifier.semantics {
+                        selected = uiState.useDefaultPreferences
+                        role = Role.Checkbox
+                    }
+                )
+                if (!canUseDefaultPreferences) {
+                    Text(
+                        "No hay una movilidad predeterminada configurada; selecciona las opciones manualmente.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (samePlace) {
+                    Text(
+                        "El origen y el destino deben ser distintos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (requiresCar && !hasRequiredCar) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "Para calcular el coste en coche, selecciona uno de tus coches.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        TextButton(onClick = onGoToVehicles) { Text("Ver vehículos") }
+                    }
+                }
+
+                Button(
+                    onClick = onCalculateRoute,
+                    enabled = canCalculate,
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    if (uiState.isCalculating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Calculando ruta…")
+                    } else {
+                        Text("Calcular ruta")
+                    }
+                }
+            }
+        }
+
+        uiState.route?.let { route ->
+            RouteResultCard(route = route)
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Trayecto en el mapa", style = MaterialTheme.typography.titleMedium)
+                    WiseMapView(
+                        places = places,
+                        selectedLat = null,
+                        selectedLon = null,
+                        focusedPlace = null,
+                        onMapClick = { _, _ -> },
+                        route = route,
+                        modifier = Modifier.fillMaxWidth().height(260.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RouteSelectionField(
+    label: String,
+    value: String,
+    options: List<String>,
+    enabled: Boolean,
+    onSelected: (String) -> Unit,
+    noneOption: String? = null
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (enabled) expanded = it }
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            placeholder = { if (!enabled) Text("Sin opciones disponibles") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled)
+                .fillMaxWidth()
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp)
+        ) {
+            if (noneOption != null) {
+                DropdownMenuItem(
+                    text = { Text(noneOption) },
+                    onClick = {
+                        onSelected("")
+                        expanded = false
+                    }
+                )
+            }
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteResultCard(route: Route) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Ruta calculada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "${route.origen}  →  ${route.destino}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    buildString {
+                        append(route.criterio.replaceFirstChar { it.uppercase() })
+                        append(" · ")
+                        append(route.movilidad)
+                        route.vehiculo?.let { append(" · $it") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RouteMetric(
+                    label = "Distancia",
+                    value = String.format(SPANISH_LOCALE, "%.1f km", route.distanciaKm),
+                    modifier = Modifier.weight(1f)
+                )
+                RouteMetric(
+                    label = "Duración",
+                    value = formatDuration(route.duracionMin),
+                    modifier = Modifier.weight(1f)
+                )
+                route.coste?.let { cost ->
+                    RouteMetric(
+                        label = if (cost.unidad == CostUnit.EUROS) "Coste estimado" else "Esfuerzo",
+                        value = formatCost(cost),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            route.coste?.takeIf {
+                it.unidad == CostUnit.EUROS && it.precioUnitarioAplicado > 0.0
+            }?.let { cost ->
+                Text(
+                    text = String.format(
+                        SPANISH_LOCALE,
+                        "Precio aplicado: %.3f %s",
+                        cost.precioUnitarioAplicado,
+                        cost.etiquetaUnidadPrecio
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+private fun MobilityMode.label(): String = when (this) {
+    MobilityMode.COCHE -> "Coche"
+    MobilityMode.BICICLETA -> "Bicicleta"
+    MobilityMode.A_PIE -> "A pie"
+}
+
+private fun formatDuration(minutes: Double): String {
+    val totalMinutes = minutes.roundToInt().coerceAtLeast(1)
+    val hours = totalMinutes / 60
+    val remainingMinutes = totalMinutes % 60
+    return if (hours > 0) "${hours} h ${remainingMinutes} min" else "$totalMinutes min"
+}
+
+private fun formatCost(cost: RouteCost): String = when (cost.unidad) {
+    CostUnit.EUROS -> String.format(SPANISH_LOCALE, "%.2f €", cost.valor)
+    CostUnit.KCAL -> String.format(SPANISH_LOCALE, "%.0f kcal", cost.valor)
+}

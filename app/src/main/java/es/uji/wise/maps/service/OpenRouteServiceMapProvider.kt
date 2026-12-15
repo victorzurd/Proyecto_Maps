@@ -30,13 +30,13 @@ class OpenRouteServiceMapProvider internal constructor(
     private val apiKey: String,
     callFactory: Call.Factory?
 ) : MapProvider {
-    constructor(apiKey: String) : this(apiKey, null)
+    constructor(apiKey: String) : this(apiKey, NetworkClientSingleton.callFactory)
 
     private val api by lazy {
         val builder = Retrofit.Builder()
             .baseUrl("https://api.heigit.org/pelias/v1/")
             .addConverterFactory(GsonConverterFactory.create())
-        if (callFactory != null) builder.callFactory(callFactory)
+        builder.callFactory(callFactory ?: NetworkClientSingleton.callFactory)
         builder.build().create(OrsGeocodingApi::class.java)
     }
 
