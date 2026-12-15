@@ -25,6 +25,7 @@ data class VehicleEditDraft(
 
 data class VehiclesUiState(
     val vehicles: List<Vehicle> = emptyList(),
+    val defaultMobility: String? = null,
     val nameInput: String = "",
     val tipoInput: String = "coche",
     val tipoEnergiaInput: String = "combustible",
@@ -83,9 +84,11 @@ class VehiclesViewModel(
                 consumoMedio = consumption
             )
             val vehicles = vehicleService.getVehicles()
+            val defaultMobility = runCatching { vehicleService.getDefaultMobility() }.getOrNull()
             _uiState.update {
                 it.copy(
                     vehicles = vehicles,
+                    defaultMobility = defaultMobility,
                     editDraft = null,
                     banner = StatusBanner("Vehículo \"${updated.nombre}\" actualizado correctamente.", BannerKind.SUCCESS)
                 )
@@ -125,17 +128,41 @@ class VehiclesViewModel(
 
         try {
             val loaded = vehicleService.getVehicles()
-            _uiState.update { it.copy(vehicles = loaded, banner = null) }
+            val defaultMobility = runCatching { vehicleService.getDefaultMobility() }.getOrNull()
+            _uiState.update {
+                it.copy(
+                    vehicles = loaded,
+                    defaultMobility = defaultMobility,
+                    banner = null
+                )
+            }
         } catch (_: UnauthorizedActionException) {
             _uiState.update {
                 it.copy(
                     vehicles = emptyList(),
+                    defaultMobility = null,
                     banner = StatusBanner("Inicia sesión para gestionar tus vehículos.", BannerKind.INFO)
                 )
             }
         } catch (ex: RuntimeException) {
             _uiState.update {
                 it.copy(banner = StatusBanner(ex.message ?: "Error al cargar vehículos", BannerKind.ERROR))
+            }
+        }
+    }
+
+    fun selectDefaultMobility(mobility: String) {
+        try {
+            val saved = vehicleService.setDefaultMobility(mobility)
+            _uiState.update {
+                it.copy(
+                    defaultMobility = saved,
+                    banner = StatusBanner("Transporte por defecto: \"$saved\".", BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(banner = StatusBanner(ex.message ?: "No se pudo establecer el transporte por defecto.", BannerKind.ERROR))
             }
         }
     }
@@ -188,7 +215,7 @@ class VehiclesViewModel(
         if (isAuthenticated) {
             refreshVehicles(silentIfNotLoggedIn = false)
         } else {
-            _uiState.update { it.copy(vehicles = emptyList(), editDraft = null, banner = null) }
+            _uiState.update { it.copy(vehicles = emptyList(), defaultMobility = null, editDraft = null, banner = null) }
         }
     }
 }

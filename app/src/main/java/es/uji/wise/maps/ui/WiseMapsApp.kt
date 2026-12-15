@@ -174,6 +174,9 @@ fun WiseMapsApp(
                             if (destination == WiseDestination.PLACES) {
                                 placesViewModel.refreshPlaces(silentIfNotLoggedIn = false)
                             }
+                            if (destination == WiseDestination.VEHICLES) {
+                                vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false)
+                            }
                             if (destination == WiseDestination.ROUTES) {
                                 placesViewModel.refreshPlaces(silentIfNotLoggedIn = false)
                                 vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false)
@@ -288,6 +291,7 @@ fun WiseMapsApp(
                 onEditDraftChange = vehiclesViewModel::changeEditDraft,
                 onCancelEditing = vehiclesViewModel::cancelEditing,
                 onSaveEdit = vehiclesViewModel::saveEdit,
+                onSelectDefaultMobility = vehiclesViewModel::selectDefaultMobility,
                 onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = vehiclesViewModel::dismissBanner,

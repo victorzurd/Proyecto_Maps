@@ -61,6 +61,7 @@ fun VehiclesScreen(
     onEditDraftChange: (VehicleEditDraft) -> Unit,
     onCancelEditing: () -> Unit,
     onSaveEdit: () -> Unit,
+    onSelectDefaultMobility: (String) -> Unit,
     onRefresh: () -> Unit,
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -170,6 +171,25 @@ fun VehiclesScreen(
                 }
             }
 
+            // Modo general por defecto (HU-21)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Por defecto:", style = MaterialTheme.typography.labelLarge)
+                FilterChip(
+                    selected = uiState.defaultMobility.equals("a pie", ignoreCase = true),
+                    onClick = { onSelectDefaultMobility("a pie") },
+                    label = { Text("A pie") }
+                )
+                FilterChip(
+                    selected = uiState.defaultMobility.equals("bicicleta", ignoreCase = true),
+                    onClick = { onSelectDefaultMobility("bicicleta") },
+                    label = { Text("Bicicleta") }
+                )
+            }
+
             // Lista vehiculos
             Text("Tus vehículos (HU-10)", style = MaterialTheme.typography.titleMedium)
 
@@ -192,7 +212,13 @@ fun VehiclesScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items = uiState.vehicles, key = { "${it.ordenAlta}-${it.nombre}" }) { v ->
-                        VehicleCard(vehicle = v, onEdit = { onStartEditing(v) })
+                        val isDefault = uiState.defaultMobility.equals(v.nombre, ignoreCase = true)
+                        VehicleCard(
+                            vehicle = v,
+                            isDefault = isDefault,
+                            onSetDefault = { onSelectDefaultMobility(v.nombre) },
+                            onEdit = { onStartEditing(v) }
+                        )
                     }
                 }
             }
@@ -267,7 +293,12 @@ private fun VehicleEnergyFields(
 }
 
 @Composable
-private fun VehicleCard(vehicle: Vehicle, onEdit: () -> Unit) {
+private fun VehicleCard(
+    vehicle: Vehicle,
+    isDefault: Boolean,
+    onSetDefault: () -> Unit,
+    onEdit: () -> Unit
+) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -314,6 +345,20 @@ private fun VehicleCard(vehicle: Vehicle, onEdit: () -> Unit) {
                             )
                         }
                     }
+                    if (isDefault) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = WiseTealContainer
+                        ) {
+                            Text(
+                                text = "Por defecto",
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = WiseTeal,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
 
                 val extraInfo = buildString {
@@ -327,7 +372,12 @@ private fun VehicleCard(vehicle: Vehicle, onEdit: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onEdit) { Text("Editar") }
+            Column(horizontalAlignment = Alignment.End) {
+                if (!isDefault) {
+                    TextButton(onClick = onSetDefault) { Text("Por defecto") }
+                }
+                TextButton(onClick = onEdit) { Text("Editar") }
+            }
         }
     }
 }

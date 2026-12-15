@@ -118,7 +118,7 @@ class WiseAppContainer(
     val routePreferencesViewModelFactory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            RoutePreferencesViewModel(routePreferencesService) as T
+            RoutePreferencesViewModel(routePreferencesService, vehicleService) as T
     }
 
     val routeViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
