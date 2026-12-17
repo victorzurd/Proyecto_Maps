@@ -247,7 +247,6 @@ fun WiseMapsApp(
             WiseDestination.ROUTES -> RouteScreen(
                 uiState = routeState,
                 places = placesState.places,
-                vehicles = vehiclesState.vehicles,
                 onOriginSelected = routeViewModel::onOriginSelected,
                 onDestinationSelected = routeViewModel::onDestinationSelected,
                 onSwapPlaces = routeViewModel::swapPlaces,

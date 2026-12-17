@@ -49,6 +49,22 @@ Permitir a usuarios registrados gestionar lugares de interés, vehículos y pref
    ./gradlew testDebugUnitTest -PrunOrsIntegrationTests=true
    ```
 
+### HU-16 · Selección de la ruta óptima
+
+`RouteService.getRoute` compara las alternativas de una misma respuesta de OpenRouteService. La selección se limita a las rutas que devuelve el proveedor.
+
+| Criterio | Se minimiza | En caso de empate |
+| --- | --- | --- |
+| Más rápida | Duración | Menor distancia |
+| Más corta | Distancia | Menor duración |
+| Más económica | Coste en euros en coche o kcal a pie y en bicicleta | Menor duración |
+
+Si persiste el empate, se conserva la primera alternativa del proveedor. Para comparar costes se usan los cálculos de HU-14 y HU-15, redondeados a dos decimales. En coche se necesita un vehículo registrado con energía y consumo válidos.
+
+Para ejecutar solo las pruebas de HU-16 sin conexión a las API, usa `./gradlew testDebugUnitTest --tests "*HU16*"`. Las pruebas de integración cubren E1–E7 con Mockito. La aceptación comprueba la ruta más rápida entre Castellón y Valencia (E1) y el rechazo de un criterio inválido (E4).
+
+Con `-PrunOrsIntegrationTests=true`, E1 consulta OpenRouteService con la clave local en lugar de la respuesta GeoJSON de prueba. Este escenario requiere que el proveedor devuelva al menos dos alternativas.
+
 ## Metodología colaborativa (Git Flow + Conventional Commits)
 
 - `main`: rama estable con iteraciones completadas.

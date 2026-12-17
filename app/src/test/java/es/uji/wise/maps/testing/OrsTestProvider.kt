@@ -12,8 +12,14 @@ internal fun orsTestProvider(
     status: Int,
     body: String,
     onRequest: (Request) -> Unit = {}
-): OpenRouteServiceMapProvider {
-    val client = OkHttpClient.Builder().addInterceptor { chain ->
+): OpenRouteServiceMapProvider = OpenRouteServiceMapProvider("test-key", orsTestClient(status, body, onRequest))
+
+internal fun orsTestClient(
+    status: Int,
+    body: String,
+    onRequest: (Request) -> Unit = {}
+): OkHttpClient =
+    OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         onRequest(request)
         Response.Builder()
@@ -24,5 +30,3 @@ internal fun orsTestProvider(
             .body(body.toResponseBody("application/json".toMediaType()))
             .build()
     }.build()
-    return OpenRouteServiceMapProvider("test-key", client)
-}

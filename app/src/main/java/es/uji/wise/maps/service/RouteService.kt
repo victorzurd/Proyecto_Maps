@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * HU-13 facade: validates the active user's route request, applies defaults,
- * selects a route strategy, and translates provider data to the domain model.
+ * HU-13 validates the request and applies defaults. HU-16 selects the best
+ * alternative from the same provider response before publishing the route.
  */
 class RouteService(
     private val placeRepository: PlaceRepository,
@@ -74,6 +74,11 @@ class RouteService(
             ?: throw InvalidMobilityException()
         val strategy = routeStrategies.strategyFor(selectedCriterion)
             ?: throw InvalidRouteCriterionException()
+        val costStrategy = routeCostStrategies.strategyFor(selectedTransport.mode)
+            ?: throw InvalidMobilityException()
+        if (selectedCriterion == RouteType.CHEAPEST) {
+            costStrategy.validateVehicle(selectedTransport.vehicle)
+        }
         val request = RouteProviderRequest(
             origin = RouteCoordinate(origin.latitud, origin.longitud),
             destination = RouteCoordinate(destination.latitud, destination.longitud),
@@ -96,8 +101,6 @@ class RouteService(
         if (candidates.isEmpty()) throw RouteNotFoundException()
         candidates.forEach(::validateCandidate)
 
-        val costStrategy = routeCostStrategies.strategyFor(selectedTransport.mode)
-            ?: throw InvalidMobilityException()
         val selected = strategy.select(candidates) { candidate ->
             costStrategy.estimateCost(candidate.distanceMeters / 1000.0, selectedTransport.vehicle)
         }
@@ -115,7 +118,8 @@ class RouteService(
             distanciaKm = result.distanceMeters / 1000.0,
             duracionMin = result.durationSeconds / 60.0,
             trayecto = result.geometry,
-            coste = selected.cost
+            coste = selected.cost,
+            rutasEvaluadas = candidates.size
         )
         _routeUpdates.value = route
         return route
