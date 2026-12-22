@@ -65,6 +65,7 @@ fun VehiclesScreen(
     onRefresh: () -> Unit,
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
+    onDeleteVehicle: ((Vehicle) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -217,7 +218,8 @@ fun VehiclesScreen(
                             vehicle = v,
                             isDefault = isDefault,
                             onSetDefault = { onSelectDefaultMobility(v.nombre) },
-                            onEdit = { onStartEditing(v) }
+                            onEdit = { onStartEditing(v) },
+                            onDelete = onDeleteVehicle?.let { callback -> { callback(v) } }
                         )
                     }
                 }
@@ -297,7 +299,8 @@ private fun VehicleCard(
     vehicle: Vehicle,
     isDefault: Boolean,
     onSetDefault: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -377,6 +380,9 @@ private fun VehicleCard(
                     TextButton(onClick = onSetDefault) { Text("Por defecto") }
                 }
                 TextButton(onClick = onEdit) { Text("Editar") }
+                onDelete?.let { action ->
+                    TextButton(onClick = action) { Text("Eliminar") }
+                }
             }
         }
     }

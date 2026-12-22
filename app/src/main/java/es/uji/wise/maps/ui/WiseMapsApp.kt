@@ -295,6 +295,7 @@ fun WiseMapsApp(
                 onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
+                onDeleteVehicle = vehiclesViewModel::deleteVehicle,
                 modifier = screenModifier
             )
         }
