@@ -69,9 +69,9 @@ class HU14EnergyPriceAdaptersTest {
 
         assertEquals(1.65, adapter.getAverageFuelPriceEurPerLiter(FuelType.GASOLINA_95), 0.0001)
         assertEquals(1.55, adapter.getAverageFuelPriceEurPerLiter(FuelType.GASOLEO_A), 0.0001)
-        assertEquals("sedeaplicaciones.minetur.gob.es", capturedRequest.get().url.host)
+        assertEquals("energia.serviciosmin.gob.es", capturedRequest.get().url.host)
         assertEquals(
-            "/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres",
+            "/ServiciosRestCarburantes/PreciosCarburantes/EstacionesTerrestres/",
             capturedRequest.get().url.encodedPath
         )
     }
