@@ -216,7 +216,7 @@ class HU13RouteServiceIntegrationTest {
     }
 
     @Test
-    fun `la ruta mas economica en coche usa Mockito sobre FuelPriceProvider con cache Singleton`() = runBlocking {
+    fun `la ruta mas economica en coche usa Mockito sobre FuelPriceProvider con cache Singleton`() = runBlocking<Unit> {
         val mockedFuelProvider = mock(FuelPriceProvider::class.java)
         `when`(mockedFuelProvider.getAverageFuelPriceEurPerLiter(FuelType.GASOLINA_95)).thenReturn(2.0)
 
@@ -247,7 +247,7 @@ class HU13RouteServiceIntegrationTest {
     }
 
     @Test
-    fun `la ruta mas economica en coche electrico convierte MWh a euros`() = runBlocking {
+    fun `la ruta mas economica en coche electrico convierte MWh a euros`() = runBlocking<Unit> {
         val electricCar = Vehicle(
             nombre = "Mi Coche eléctrico",
             tipo = "coche",

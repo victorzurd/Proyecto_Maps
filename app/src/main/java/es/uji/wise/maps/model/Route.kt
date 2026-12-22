@@ -13,7 +13,8 @@ data class Route(
     val distanciaKm: Double,
     val duracionMin: Double,
     val trayecto: List<RouteCoordinate>,
-    val coste: RouteCost? = null
+    val coste: RouteCost? = null,
+    val rutasEvaluadas: Int = 1
 )
 
 enum class MobilityMode(val valor: String) {
