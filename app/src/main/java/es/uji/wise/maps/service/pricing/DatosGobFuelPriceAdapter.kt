@@ -11,7 +11,7 @@ import retrofit2.http.GET
 import java.io.IOException
 
 private interface DatosGobCarburantesApi {
-    @GET("EstacionesTerrestres")
+    @GET("EstacionesTerrestres/")
     fun getEstacionesTerrestres(): retrofit2.Call<EstacionesTerrestresResponse>
 }
 
@@ -31,7 +31,7 @@ class DatosGobFuelPriceAdapter internal constructor(
 
     private val api: DatosGobCarburantesApi by lazy {
         val builder = Retrofit.Builder()
-            .baseUrl("https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/")
+            .baseUrl("https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes/")
             .addConverterFactory(GsonConverterFactory.create())
         if (callFactory != null) {
             builder.callFactory(callFactory)
