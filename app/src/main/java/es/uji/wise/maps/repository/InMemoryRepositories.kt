@@ -92,5 +92,20 @@ class InMemoryVehicleRepository(
     override fun saveDefaultMobility(userEmail: String, mobility: String) {
         defaultMobilityByUser[userEmail] = mobility
     }
+
+    @Synchronized
+    override fun deleteByName(userEmail: String, nombre: String): Boolean {
+        val vehicles = vehiclesByUser[userEmail] ?: return false
+        val normalizedTarget = nombre.normalizedVehicleName()
+        val index = vehicles.indexOfFirst { it.nombre.normalizedVehicleName() == normalizedTarget }
+        if (index == -1) return false
+
+        val deletedVehicle = vehicles.removeAt(index)
+        val defaultMobility = defaultMobilityByUser[userEmail]?.normalizedVehicleName()
+        if (defaultMobility == deletedVehicle.nombre.normalizedVehicleName()) {
+            defaultMobilityByUser.remove(userEmail)
+        }
+        return true
+    }
 }
 

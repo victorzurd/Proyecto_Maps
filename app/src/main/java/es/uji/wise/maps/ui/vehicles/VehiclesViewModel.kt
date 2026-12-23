@@ -218,4 +218,23 @@ class VehiclesViewModel(
             _uiState.update { it.copy(vehicles = emptyList(), defaultMobility = null, editDraft = null, banner = null) }
         }
     }
+
+    fun deleteVehicle(vehicle: Vehicle) {
+        try {
+            vehicleService.deleteVehicle(vehicle.nombre)
+            val updatedList = vehicleService.getVehicles()
+            val defaultMobility = runCatching { vehicleService.getDefaultMobility() }.getOrNull()
+            _uiState.update {
+                it.copy(
+                    vehicles = updatedList,
+                    defaultMobility = defaultMobility,
+                    banner = StatusBanner("Vehículo \"${vehicle.nombre}\" eliminado correctamente.", BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(banner = StatusBanner(ex.message ?: "Error al eliminar el vehículo", BannerKind.ERROR))
+            }
+        }
+    }
 }

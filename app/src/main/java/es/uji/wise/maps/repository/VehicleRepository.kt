@@ -11,4 +11,7 @@ interface VehicleRepository {
 
     fun findDefaultMobility(userEmail: String): String?
     fun saveDefaultMobility(userEmail: String, mobility: String)
+
+    /** HU-12: Deletes a vehicle by user and vehicle name. */
+    fun deleteByName(userEmail: String, nombre: String): Boolean
 }
