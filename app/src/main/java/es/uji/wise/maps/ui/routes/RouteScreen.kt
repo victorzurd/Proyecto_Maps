@@ -72,6 +72,7 @@ fun RouteScreen(
     onCriterionSelected: (RouteType) -> Unit,
     onUseDefaultPreferencesChanged: (Boolean) -> Unit,
     onCalculateRoute: () -> Unit,
+    onSaveRoute: () -> Unit,
     onGoToPlaces: () -> Unit,
     onGoToVehicles: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -332,7 +333,12 @@ fun RouteScreen(
                 withFrameNanos { }
                 result.bringIntoView()
             }
-            RouteResultCard(route, Modifier.bringIntoViewRequester(result))
+            RouteResultCard(
+                route = route,
+                isRouteSaved = uiState.isRouteSaved,
+                onSaveRoute = onSaveRoute,
+                modifier = Modifier.bringIntoViewRequester(result)
+            )
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -412,7 +418,12 @@ private fun RouteSelectionField(
 }
 
 @Composable
-private fun RouteResultCard(route: Route, modifier: Modifier = Modifier) {
+private fun RouteResultCard(
+    route: Route,
+    isRouteSaved: Boolean,
+    onSaveRoute: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val criterion = RouteType.fromValue(route.criterio)
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
@@ -480,6 +491,14 @@ private fun RouteResultCard(route: Route, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                 )
+            }
+
+            Button(
+                onClick = onSaveRoute,
+                enabled = !isRouteSaved,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
             }
         }
     }

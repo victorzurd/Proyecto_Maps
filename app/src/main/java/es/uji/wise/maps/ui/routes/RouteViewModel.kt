@@ -3,6 +3,7 @@ package es.uji.wise.maps.ui.routes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import es.uji.wise.maps.model.DestinationPlaceNotFoundException
+import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.EnergyPriceUnavailableException
 import es.uji.wise.maps.model.InvalidMobilityException
 import es.uji.wise.maps.model.InvalidRouteCriterionException
@@ -13,6 +14,7 @@ import es.uji.wise.maps.model.MobilityMode
 import es.uji.wise.maps.model.OriginPlaceNotFoundException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.RouteNotCalculatedException
 import es.uji.wise.maps.model.RouteNotFoundException
 import es.uji.wise.maps.model.RouteServiceUnavailableException
 import es.uji.wise.maps.model.RouteSummary
@@ -51,6 +53,7 @@ data class RouteUiState(
     val defaultMobility: String? = null,
     val defaultCriterion: RouteType? = null,
     val route: Route? = null,
+    val isRouteSaved: Boolean = false,
     val isCalculating: Boolean = false,
     val banner: StatusBanner? = null
 ) {
@@ -208,7 +211,7 @@ class RouteViewModel(
         }
 
         calculationJob?.cancel()
-        _uiState.update { it.copy(route = null, isCalculating = true, banner = null) }
+        _uiState.update { it.copy(route = null, isRouteSaved = false, isCalculating = true, banner = null) }
         calculationJob = viewModelScope.launch {
             try {
                 val calculated = routeService.getRoute(
@@ -257,7 +260,7 @@ class RouteViewModel(
                 }
 
                 _uiState.update {
-                    it.copy(route = routeForUi, isCalculating = false, banner = null)
+                    it.copy(route = routeForUi, isRouteSaved = false, isCalculating = false, banner = null)
                 }
             } catch (ex: CancellationException) {
                 throw ex
@@ -273,12 +276,66 @@ class RouteViewModel(
         }
     }
 
+    fun saveCurrentRoute() {
+        val currentRoute = _uiState.value.route
+        try {
+            val saved = routeService.saveRoute(currentRoute)
+            _uiState.update {
+                it.copy(
+                    route = saved,
+                    isRouteSaved = true,
+                    banner = StatusBanner(
+                        message = "Ruta \"${saved.origen} → ${saved.destino}\" guardada correctamente.",
+                        kind = BannerKind.SUCCESS
+                    )
+                )
+            }
+        } catch (ex: DuplicateRouteException) {
+            _uiState.update {
+                it.copy(
+                    isRouteSaved = true,
+                    banner = StatusBanner(
+                        message = ex.message ?: "Esta ruta ya está guardada.",
+                        kind = BannerKind.INFO
+                    )
+                )
+            }
+        } catch (ex: RouteNotCalculatedException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = ex.message ?: "No hay ruta calculada.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        } catch (ex: UnauthorizedActionException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = "Inicia sesión para guardar rutas.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo guardar la ruta.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        }
+    }
+
     private fun updateSelection(transform: (RouteUiState) -> RouteUiState) {
         val current = _uiState.value
         val updated = transform(current)
         if (updated == current) return
         calculationJob?.cancel()
-        _uiState.value = updated.copy(route = null, isCalculating = false, banner = null)
+        _uiState.value = updated.copy(route = null, isRouteSaved = false, isCalculating = false, banner = null)
     }
 
     private fun showError(message: String) {

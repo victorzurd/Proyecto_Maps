@@ -1,6 +1,7 @@
 package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DestinationPlaceNotFoundException
+import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.InvalidMobilityException
 import es.uji.wise.maps.model.InvalidRouteCriterionException
 import es.uji.wise.maps.model.MissingMobilityException
@@ -9,6 +10,7 @@ import es.uji.wise.maps.model.OriginPlaceNotFoundException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCoordinate
+import es.uji.wise.maps.model.RouteNotCalculatedException
 import es.uji.wise.maps.model.RouteNotFoundException
 import es.uji.wise.maps.model.RouteServiceUnavailableException
 import es.uji.wise.maps.model.RouteType
@@ -132,7 +134,35 @@ class RouteService(
      * HU-17: Guardar una ruta calculada como instantánea independiente.
      */
     fun saveRoute(route: Route? = _routeUpdates.value): Route {
-        TODO("Not implemented yet - ATDD Red Phase")
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
+
+        if (route == null ||
+            route.origen.isBlank() ||
+            route.destino.isBlank() ||
+            route.movilidad.isBlank() ||
+            route.criterio.isBlank() ||
+            !route.distanciaKm.isFinite() || route.distanciaKm <= 0.0 ||
+            !route.duracionMin.isFinite() || route.duracionMin <= 0.0 ||
+            route.trayecto.isEmpty()
+        ) {
+            throw RouteNotCalculatedException()
+        }
+
+        val existing = routeRepository.findAllByUser(session.email)
+        val candidateKey = route.savedKey()
+        if (existing.any { it.savedKey() == candidateKey }) {
+            throw DuplicateRouteException()
+        }
+
+        val nextOrder = (existing.maxOfOrNull { it.ordenAlta } ?: 0) + 1
+        val snapshot = route.copy(
+            trayecto = route.trayecto.toList(),
+            favorito = false,
+            ordenAlta = nextOrder
+        )
+        routeRepository.save(session.email, snapshot)
+        return snapshot
     }
 
     private fun resolveTransport(
