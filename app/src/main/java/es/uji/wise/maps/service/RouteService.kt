@@ -19,8 +19,10 @@ import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
 import es.uji.wise.maps.model.normalizedPlaceName
 import es.uji.wise.maps.model.normalizedVehicleName
+import es.uji.wise.maps.repository.InMemoryRouteRepository
 import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.RoutePreferencesRepository
+import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.VehicleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +41,8 @@ class RouteService(
     private val routeProvider: RouteProvider,
     private val mobilityStrategies: MobilityStrategyRegistry = MobilityStrategyRegistry(),
     private val routeStrategies: RouteSelectionStrategyRegistry = RouteSelectionStrategyRegistry(),
-    private val routeCostStrategies: RouteCostStrategyRegistry
+    private val routeCostStrategies: RouteCostStrategyRegistry,
+    private val routeRepository: RouteRepository = InMemoryRouteRepository()
 ) {
     private val _routeUpdates = MutableStateFlow<Route?>(null)
 
@@ -123,6 +126,13 @@ class RouteService(
         )
         _routeUpdates.value = route
         return route
+    }
+
+    /**
+     * HU-17: Guardar una ruta calculada como instantánea independiente.
+     */
+    fun saveRoute(route: Route? = _routeUpdates.value): Route {
+        TODO("Not implemented yet - ATDD Red Phase")
     }
 
     private fun resolveTransport(

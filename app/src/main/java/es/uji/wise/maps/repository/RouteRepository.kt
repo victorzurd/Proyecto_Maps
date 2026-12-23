@@ -1,0 +1,11 @@
+package es.uji.wise.maps.repository
+
+import es.uji.wise.maps.model.Route
+
+/**
+ * Repositorio desacoplado (Patrón Repository) para la persistencia de rutas guardadas (HU-17..HU-19).
+ */
+interface RouteRepository {
+    fun findAllByUser(userEmail: String): List<Route>
+    fun save(userEmail: String, route: Route)
+}
