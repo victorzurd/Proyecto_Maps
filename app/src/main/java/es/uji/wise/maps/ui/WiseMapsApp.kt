@@ -255,6 +255,7 @@ fun WiseMapsApp(
                 onCriterionSelected = routeViewModel::onCriterionSelected,
                 onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
                 onCalculateRoute = routeViewModel::calculateRoute,
+                onSaveRoute = routeViewModel::saveCurrentRoute,
                 onGoToPlaces = { currentDestination = WiseDestination.PLACES },
                 onGoToVehicles = { currentDestination = WiseDestination.VEHICLES },
                 onDismissBanner = routeViewModel::dismissBanner,

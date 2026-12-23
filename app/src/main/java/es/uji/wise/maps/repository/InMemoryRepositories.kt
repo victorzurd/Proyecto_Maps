@@ -1,7 +1,9 @@
 package es.uji.wise.maps.repository
 
+import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.normalizedPlaceName
@@ -106,6 +108,26 @@ class InMemoryVehicleRepository(
             defaultMobilityByUser.remove(userEmail)
         }
         return true
+    }
+}
+
+class InMemoryRouteRepository(
+    initialRoutes: Map<String, List<Route>> = emptyMap()
+) : RouteRepository {
+    private val routesByUser = initialRoutes.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
+    override fun findAllByUser(userEmail: String): List<Route> =
+        routesByUser[userEmail]?.toList() ?: emptyList()
+
+    @Synchronized
+    override fun save(userEmail: String, route: Route) {
+        val list = routesByUser.getOrPut(userEmail) { mutableListOf() }
+        val key = route.savedKey()
+        if (list.any { it.savedKey() == key }) {
+            throw DuplicateRouteException()
+        }
+        list.add(route)
     }
 }
 
