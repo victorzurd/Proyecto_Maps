@@ -154,4 +154,26 @@ class VehicleService(
         vehicleRepository.saveDefaultMobility(session.email, canonicalValue)
         return canonicalValue
     }
+
+    /**
+     * HU-12: Eliminar un vehículo por nombre
+     */
+    fun deleteVehicle(nombre: String): Boolean {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) {
+            throw UnauthorizedActionException()
+        }
+
+        val cleanName = nombre.trim()
+        if (cleanName.isEmpty()) {
+            throw VehicleNotFoundException()
+        }
+
+        val deleted = vehicleRepository.deleteByName(session.email, cleanName)
+        if (!deleted) {
+            throw VehicleNotFoundException()
+        }
+
+        return true
+    }
 }

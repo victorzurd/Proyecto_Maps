@@ -247,7 +247,6 @@ fun WiseMapsApp(
             WiseDestination.ROUTES -> RouteScreen(
                 uiState = routeState,
                 places = placesState.places,
-                vehicles = vehiclesState.vehicles,
                 onOriginSelected = routeViewModel::onOriginSelected,
                 onDestinationSelected = routeViewModel::onDestinationSelected,
                 onSwapPlaces = routeViewModel::swapPlaces,
@@ -256,6 +255,7 @@ fun WiseMapsApp(
                 onCriterionSelected = routeViewModel::onCriterionSelected,
                 onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
                 onCalculateRoute = routeViewModel::calculateRoute,
+                onSaveRoute = routeViewModel::saveCurrentRoute,
                 onGoToPlaces = { currentDestination = WiseDestination.PLACES },
                 onGoToVehicles = { currentDestination = WiseDestination.VEHICLES },
                 onDismissBanner = routeViewModel::dismissBanner,
@@ -295,6 +295,7 @@ fun WiseMapsApp(
                 onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
+                onDeleteVehicle = vehiclesViewModel::deleteVehicle,
                 modifier = screenModifier
             )
         }

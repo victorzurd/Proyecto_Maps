@@ -7,10 +7,12 @@ import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
 import es.uji.wise.maps.repository.InMemoryRoutePreferencesRepository
+import es.uji.wise.maps.repository.InMemoryRouteRepository
 import es.uji.wise.maps.repository.InMemoryUserRepository
 import es.uji.wise.maps.repository.InMemoryVehicleRepository
 import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.RoutePreferencesRepository
+import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
 import es.uji.wise.maps.service.AuthService
@@ -84,7 +86,8 @@ class WiseAppContainer(
     fuelPriceProvider: FuelPriceProvider = DatosGobFuelPriceAdapter(),
     electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
     energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
-    val routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository()
+    val routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
+    val routeRepository: RouteRepository = InMemoryRouteRepository()
 ) {
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
@@ -112,7 +115,8 @@ class WiseAppContainer(
                 CyclingCaloriesRouteCostStrategy(),
                 WalkingCaloriesRouteCostStrategy()
             )
-        )
+        ),
+        routeRepository = routeRepository
     )
 
     val routePreferencesViewModelFactory = object : ViewModelProvider.Factory {

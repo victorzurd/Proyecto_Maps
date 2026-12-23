@@ -1,6 +1,7 @@
 package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DestinationPlaceNotFoundException
+import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.InvalidMobilityException
 import es.uji.wise.maps.model.InvalidRouteCriterionException
 import es.uji.wise.maps.model.MissingMobilityException
@@ -9,6 +10,7 @@ import es.uji.wise.maps.model.OriginPlaceNotFoundException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCoordinate
+import es.uji.wise.maps.model.RouteNotCalculatedException
 import es.uji.wise.maps.model.RouteNotFoundException
 import es.uji.wise.maps.model.RouteServiceUnavailableException
 import es.uji.wise.maps.model.RouteType
@@ -19,8 +21,10 @@ import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
 import es.uji.wise.maps.model.normalizedPlaceName
 import es.uji.wise.maps.model.normalizedVehicleName
+import es.uji.wise.maps.repository.InMemoryRouteRepository
 import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.RoutePreferencesRepository
+import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.VehicleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * HU-13 facade: validates the active user's route request, applies defaults,
- * selects a route strategy, and translates provider data to the domain model.
+ * HU-13 validates the request and applies defaults. HU-16 selects the best
+ * alternative from the same provider response before publishing the route.
  */
 class RouteService(
     private val placeRepository: PlaceRepository,
@@ -39,7 +43,8 @@ class RouteService(
     private val routeProvider: RouteProvider,
     private val mobilityStrategies: MobilityStrategyRegistry = MobilityStrategyRegistry(),
     private val routeStrategies: RouteSelectionStrategyRegistry = RouteSelectionStrategyRegistry(),
-    private val routeCostStrategies: RouteCostStrategyRegistry
+    private val routeCostStrategies: RouteCostStrategyRegistry,
+    private val routeRepository: RouteRepository = InMemoryRouteRepository()
 ) {
     private val _routeUpdates = MutableStateFlow<Route?>(null)
 
@@ -74,6 +79,11 @@ class RouteService(
             ?: throw InvalidMobilityException()
         val strategy = routeStrategies.strategyFor(selectedCriterion)
             ?: throw InvalidRouteCriterionException()
+        val costStrategy = routeCostStrategies.strategyFor(selectedTransport.mode)
+            ?: throw InvalidMobilityException()
+        if (selectedCriterion == RouteType.CHEAPEST) {
+            costStrategy.validateVehicle(selectedTransport.vehicle)
+        }
         val request = RouteProviderRequest(
             origin = RouteCoordinate(origin.latitud, origin.longitud),
             destination = RouteCoordinate(destination.latitud, destination.longitud),
@@ -96,8 +106,6 @@ class RouteService(
         if (candidates.isEmpty()) throw RouteNotFoundException()
         candidates.forEach(::validateCandidate)
 
-        val costStrategy = routeCostStrategies.strategyFor(selectedTransport.mode)
-            ?: throw InvalidMobilityException()
         val selected = strategy.select(candidates) { candidate ->
             costStrategy.estimateCost(candidate.distanceMeters / 1000.0, selectedTransport.vehicle)
         }
@@ -115,10 +123,46 @@ class RouteService(
             distanciaKm = result.distanceMeters / 1000.0,
             duracionMin = result.durationSeconds / 60.0,
             trayecto = result.geometry,
-            coste = selected.cost
+            coste = selected.cost,
+            rutasEvaluadas = candidates.size
         )
         _routeUpdates.value = route
         return route
+    }
+
+    /**
+     * HU-17: Guardar una ruta calculada como instantánea independiente.
+     */
+    fun saveRoute(route: Route? = _routeUpdates.value): Route {
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
+
+        if (route == null ||
+            route.origen.isBlank() ||
+            route.destino.isBlank() ||
+            route.movilidad.isBlank() ||
+            route.criterio.isBlank() ||
+            !route.distanciaKm.isFinite() || route.distanciaKm <= 0.0 ||
+            !route.duracionMin.isFinite() || route.duracionMin <= 0.0 ||
+            route.trayecto.isEmpty()
+        ) {
+            throw RouteNotCalculatedException()
+        }
+
+        val existing = routeRepository.findAllByUser(session.email)
+        val candidateKey = route.savedKey()
+        if (existing.any { it.savedKey() == candidateKey }) {
+            throw DuplicateRouteException()
+        }
+
+        val nextOrder = (existing.maxOfOrNull { it.ordenAlta } ?: 0) + 1
+        val snapshot = route.copy(
+            trayecto = route.trayecto.toList(),
+            favorito = false,
+            ordenAlta = nextOrder
+        )
+        routeRepository.save(session.email, snapshot)
+        return snapshot
     }
 
     private fun resolveTransport(

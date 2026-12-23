@@ -1,6 +1,5 @@
 package es.uji.wise.maps.service
 
-import es.uji.wise.maps.model.CostUnit
 import es.uji.wise.maps.model.EnergyPriceUnavailableException
 import es.uji.wise.maps.model.FuelType
 import es.uji.wise.maps.model.InvalidRouteVehicleConsumptionException
@@ -13,8 +12,10 @@ import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.TipoVehiculo
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
+import es.uji.wise.maps.service.cost.CyclingCaloriesStrategy
 import es.uji.wise.maps.service.cost.ElectricCostStrategy
 import es.uji.wise.maps.service.cost.FuelCostStrategy
+import es.uji.wise.maps.service.cost.WalkingCaloriesStrategy
 import es.uji.wise.maps.service.pricing.ElectricityPriceProvider
 import es.uji.wise.maps.service.pricing.EnergyPriceCache
 import es.uji.wise.maps.service.pricing.FuelPriceProvider
@@ -60,6 +61,7 @@ data class SelectedRoute(
     val cost: RouteCost? = null
 )
 
+/** HU-16. Si los dos criterios empatan, minWithOrNull conserva el orden del proveedor. */
 interface RouteSelectionStrategy {
     val criterion: RouteType
     val orsPreference: String
@@ -78,7 +80,9 @@ class FastestRouteStrategy : RouteSelectionStrategy {
         routes: List<RouteProviderResult>,
         estimateCost: suspend (RouteProviderResult) -> RouteCost
     ): SelectedRoute {
-        val route = routes.minByOrNull(RouteProviderResult::durationSeconds) ?: throw RouteNotFoundException()
+        val route = routes.minWithOrNull(
+            compareBy(RouteProviderResult::durationSeconds, RouteProviderResult::distanceMeters)
+        ) ?: throw RouteNotFoundException()
         return SelectedRoute(route)
     }
 }
@@ -91,7 +95,9 @@ class ShortestRouteStrategy : RouteSelectionStrategy {
         routes: List<RouteProviderResult>,
         estimateCost: suspend (RouteProviderResult) -> RouteCost
     ): SelectedRoute {
-        val route = routes.minByOrNull(RouteProviderResult::distanceMeters) ?: throw RouteNotFoundException()
+        val route = routes.minWithOrNull(
+            compareBy(RouteProviderResult::distanceMeters, RouteProviderResult::durationSeconds)
+        ) ?: throw RouteNotFoundException()
         return SelectedRoute(route)
     }
 }
@@ -105,7 +111,9 @@ class MostEconomicRouteStrategy : RouteSelectionStrategy {
         estimateCost: suspend (RouteProviderResult) -> RouteCost
     ): SelectedRoute {
         val evaluated = routes.map { route -> route to estimateCost(route) }
-        val (route, cost) = evaluated.minByOrNull { it.second.valor } ?: throw RouteNotFoundException()
+        val (route, cost) = evaluated.minWithOrNull(
+            compareBy({ it.second.valor }, { it.first.durationSeconds })
+        ) ?: throw RouteNotFoundException()
         return SelectedRoute(route, cost)
     }
 }
@@ -124,6 +132,7 @@ class RouteSelectionStrategyRegistry(
 
 interface RouteCostStrategy {
     val mode: MobilityMode
+    fun validateVehicle(vehicle: Vehicle?): Vehicle? = vehicle
     suspend fun estimateCost(distanceKm: Double, vehicle: Vehicle?): RouteCost
 }
 
@@ -138,7 +147,7 @@ class CarRouteCostStrategy(
 ) : RouteCostStrategy {
     override val mode = MobilityMode.COCHE
 
-    override suspend fun estimateCost(distanceKm: Double, vehicle: Vehicle?): RouteCost {
+    override fun validateVehicle(vehicle: Vehicle?): Vehicle {
         val selectedVehicle = vehicle ?: throw RouteVehicleNotFoundException(
             "Selecciona un vehículo para calcular la ruta más económica"
         )
@@ -148,7 +157,11 @@ class CarRouteCostStrategy(
         selectedVehicle.consumoMedio
             ?.takeIf { it.isFinite() && it > 0.0 }
             ?: throw InvalidRouteVehicleConsumptionException()
+        return selectedVehicle
+    }
 
+    override suspend fun estimateCost(distanceKm: Double, vehicle: Vehicle?): RouteCost {
+        val selectedVehicle = validateVehicle(vehicle)
         val normalizedEnergy = selectedVehicle.tipoEnergia
             ?.trim()
             ?.lowercase(Locale.ROOT)
@@ -181,21 +194,23 @@ class CarRouteCostStrategy(
 }
 
 class WalkingCaloriesRouteCostStrategy(
-    private val weightKg: Double = 70.0
+    weightKg: Double = RouteCostService.DEFAULT_WEIGHT_KG
 ) : RouteCostStrategy {
     override val mode = MobilityMode.A_PIE
+    private val calculator = WalkingCaloriesStrategy(weightKg)
 
     override suspend fun estimateCost(distanceKm: Double, vehicle: Vehicle?): RouteCost =
-        RouteCost(valor = distanceKm * weightKg * 0.5, unidad = CostUnit.KCAL)
+        calculator.calculate(distanceKm)
 }
 
 class CyclingCaloriesRouteCostStrategy(
-    private val weightKg: Double = 70.0
+    weightKg: Double = RouteCostService.DEFAULT_WEIGHT_KG
 ) : RouteCostStrategy {
     override val mode = MobilityMode.BICICLETA
+    private val calculator = CyclingCaloriesStrategy(weightKg)
 
     override suspend fun estimateCost(distanceKm: Double, vehicle: Vehicle?): RouteCost =
-        RouteCost(valor = distanceKm * weightKg * 0.3, unidad = CostUnit.KCAL)
+        calculator.calculate(distanceKm)
 }
 
 class RouteCostStrategyRegistry(

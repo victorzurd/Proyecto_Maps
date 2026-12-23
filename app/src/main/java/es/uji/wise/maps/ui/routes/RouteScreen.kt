@@ -1,8 +1,8 @@
 package es.uji.wise.maps.ui.routes
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -30,10 +33,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -48,7 +53,6 @@ import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCost
 import es.uji.wise.maps.model.RouteType
-import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.map.WiseMapView
 import java.util.Locale
@@ -60,7 +64,6 @@ private val SPANISH_LOCALE = Locale.forLanguageTag("es-ES")
 fun RouteScreen(
     uiState: RouteUiState,
     places: List<PlaceOfInterest>,
-    vehicles: List<Vehicle>,
     onOriginSelected: (String) -> Unit,
     onDestinationSelected: (String) -> Unit,
     onSwapPlaces: () -> Unit,
@@ -69,33 +72,23 @@ fun RouteScreen(
     onCriterionSelected: (RouteType) -> Unit,
     onUseDefaultPreferencesChanged: (Boolean) -> Unit,
     onCalculateRoute: () -> Unit,
+    onSaveRoute: () -> Unit,
     onGoToPlaces: () -> Unit,
     onGoToVehicles: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val carVehicles = remember(vehicles) {
-        vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
-    }
-    val defaultMobility = uiState.defaultMobility?.trim()
-    val canUseDefaultPreferences = defaultMobility?.let { preferred ->
-        MobilityMode.fromString(preferred) != null ||
-            vehicles.any { it.nombre.equals(preferred, ignoreCase = true) }
-    } == true
+    val carVehicles = uiState.cars
+    val canUseDefaultPreferences = uiState.defaultMode != null
     val samePlace = uiState.originName.isNotBlank() &&
         uiState.originName.equals(uiState.destinationName, ignoreCase = true)
-    val requiresCar = !uiState.useDefaultPreferences &&
-        uiState.mobility == MobilityMode.COCHE &&
-        uiState.criterion == RouteType.CHEAPEST
-    val hasRequiredCar = !requiresCar || carVehicles.any {
-        it.nombre.equals(uiState.vehicleName, ignoreCase = true)
-    }
+    val carProblem = uiState.carProblem
     val hasPlaces = places.isNotEmpty()
     val canCalculate = hasPlaces &&
         uiState.originName.isNotBlank() &&
         uiState.destinationName.isNotBlank() &&
         !samePlace &&
-        hasRequiredCar &&
+        carProblem == null &&
         !uiState.isCalculating
 
     Column(
@@ -113,8 +106,6 @@ fun RouteScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
-        uiState.banner?.let { StatusBannerCard(it, onDismissBanner) }
 
         if (!hasPlaces) {
             ElevatedCard(
@@ -184,8 +175,8 @@ fun RouteScreen(
 
                 if (!uiState.useDefaultPreferences) {
                     Text("Movilidad", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MobilityMode.entries.forEach { mode ->
@@ -203,14 +194,14 @@ fun RouteScreen(
 
                     if (uiState.mobility == MobilityMode.COCHE) {
                         RouteSelectionField(
-                            label = "Coche (opcional)",
+                            label = if (uiState.requiresCar) "Coche (obligatorio)" else "Coche (opcional)",
                             value = uiState.vehicleName.orEmpty(),
                             options = carVehicles.map { it.nombre },
                             enabled = carVehicles.isNotEmpty(),
                             onSelected = { selected -> onVehicleSelected(selected.takeIf(String::isNotEmpty)) },
-                            noneOption = "Sin vehículo"
+                            noneOption = if (uiState.requiresCar) null else "Sin vehículo"
                         )
-                        if (carVehicles.isEmpty()) {
+                        if (carVehicles.isEmpty() && !uiState.requiresCar) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -227,9 +218,9 @@ fun RouteScreen(
                         }
                     }
 
-                    Text("Criterio", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Text("Criterio de ruta", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         RouteType.entries.forEach { criterion ->
@@ -251,14 +242,27 @@ fun RouteScreen(
                         color = MaterialTheme.colorScheme.tertiaryContainer
                     ) {
                         Text(
-                            text = "Se aplicarán tus preferencias: ${defaultMobility ?: "movilidad"} · " +
-                                "${uiState.defaultCriterion?.label() ?: "criterio predeterminado"}.",
+                            text = "${uiState.defaultMobility} · ${uiState.activeCriterion.label()}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
                 }
+
+                Text(
+                    text = when (uiState.activeCriterion) {
+                        RouteType.FASTEST -> "Si dos rutas tardan lo mismo, se elige la más corta."
+                        RouteType.SHORTEST -> "Si dos rutas tienen la misma distancia, se elige la más rápida."
+                        RouteType.CHEAPEST -> if (uiState.requiresCar) {
+                            "Se compara el coste en euros según el consumo del coche y el precio de la energía."
+                        } else {
+                            "Se elige la ruta con menor gasto de energía en kcal."
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 FilterChip(
                     selected = uiState.useDefaultPreferences,
@@ -272,7 +276,7 @@ fun RouteScreen(
                 )
                 if (!canUseDefaultPreferences) {
                     Text(
-                        "No hay una movilidad predeterminada configurada; selecciona las opciones manualmente.",
+                        "Puedes configurar el transporte por defecto en Cuenta.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -284,22 +288,25 @@ fun RouteScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                if (requiresCar && !hasRequiredCar) {
+                if (carProblem != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            "Para calcular el coste en coche, selecciona uno de tus coches.",
+                            carProblem,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        TextButton(onClick = onGoToVehicles) { Text("Ver vehículos") }
+                        TextButton(onClick = onGoToVehicles) {
+                            Text(if (carVehicles.isEmpty()) "Añadir coche" else "Ver vehículos")
+                        }
                     }
                 }
 
+                uiState.banner?.let { StatusBannerCard(it, onDismissBanner) }
                 Button(
                     onClick = onCalculateRoute,
                     enabled = canCalculate,
@@ -321,7 +328,17 @@ fun RouteScreen(
         }
 
         uiState.route?.let { route ->
-            RouteResultCard(route = route)
+            val result = remember { BringIntoViewRequester() }
+            LaunchedEffect(route) {
+                withFrameNanos { }
+                result.bringIntoView()
+            }
+            RouteResultCard(
+                route = route,
+                isRouteSaved = uiState.isRouteSaved,
+                onSaveRoute = onSaveRoute,
+                modifier = Modifier.bringIntoViewRequester(result)
+            )
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -401,9 +418,15 @@ private fun RouteSelectionField(
 }
 
 @Composable
-private fun RouteResultCard(route: Route) {
+private fun RouteResultCard(
+    route: Route,
+    isRouteSaved: Boolean,
+    onSaveRoute: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val criterion = RouteType.fromValue(route.criterio)
     ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(
@@ -411,7 +434,7 @@ private fun RouteResultCard(route: Route) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Ruta calculada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Ruta ${route.criterio}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "${route.origen}  →  ${route.destino}",
                     style = MaterialTheme.typography.bodyLarge,
@@ -419,7 +442,10 @@ private fun RouteResultCard(route: Route) {
                 )
                 Text(
                     buildString {
-                        append(route.criterio.replaceFirstChar { it.uppercase() })
+                        append(
+                            if (route.rutasEvaluadas == 1) "Una ruta recibida"
+                            else "Elegida entre ${route.rutasEvaluadas} rutas"
+                        )
                         append(" · ")
                         append(route.movilidad)
                         route.vehiculo?.let { append(" · $it") }
@@ -433,17 +459,20 @@ private fun RouteResultCard(route: Route) {
                 RouteMetric(
                     label = "Distancia",
                     value = String.format(SPANISH_LOCALE, "%.1f km", route.distanciaKm),
+                    highlighted = criterion == RouteType.SHORTEST,
                     modifier = Modifier.weight(1f)
                 )
                 RouteMetric(
                     label = "Duración",
                     value = formatDuration(route.duracionMin),
+                    highlighted = criterion == RouteType.FASTEST,
                     modifier = Modifier.weight(1f)
                 )
                 route.coste?.let { cost ->
                     RouteMetric(
                         label = if (cost.unidad == CostUnit.EUROS) "Coste estimado" else "Esfuerzo",
                         value = formatCost(cost),
+                        highlighted = criterion == RouteType.CHEAPEST,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -463,26 +492,30 @@ private fun RouteResultCard(route: Route) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                 )
             }
+
+            Button(
+                onClick = onSaveRoute,
+                enabled = !isRouteSaved,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
+            }
         }
     }
 }
 
 @Composable
-private fun RouteMetric(label: String, value: String, modifier: Modifier = Modifier) {
+private fun RouteMetric(label: String, value: String, highlighted: Boolean, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+        color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(label, style = MaterialTheme.typography.labelSmall)
             Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
     }
