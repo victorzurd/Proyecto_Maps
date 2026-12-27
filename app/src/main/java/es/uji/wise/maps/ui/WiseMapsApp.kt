@@ -82,6 +82,7 @@ fun WiseMapsApp(
     }
 
     LaunchedEffect(authState.activeSession?.email, isAuthenticated) {
+        appContainer.restoreAppState()
         placesViewModel.onSessionChanged(isAuthenticated)
         vehiclesViewModel.onSessionChanged(isAuthenticated)
         routeViewModel.onSessionChanged(isAuthenticated)
@@ -217,7 +218,10 @@ fun WiseMapsApp(
                 onTermsAcceptanceChange = authViewModel::onTermsAcceptanceChange,
                 onRequestPasswordRecovery = authViewModel::requestPasswordRecovery,
                 onSubmit = authViewModel::submit,
-                onLogout = authViewModel::logout,
+                onLogout = {
+                    appContainer.saveAppState()
+                    authViewModel.logout()
+                },
                 onGoToMap = { currentDestination = WiseDestination.MAP },
                 onDismissBanner = authViewModel::dismissBanner,
                 modifier = screenModifier,

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import es.uji.wise.maps.repository.AndroidAppStateRepository
 import es.uji.wise.maps.repository.AndroidRoutePreferencesRepository
 import es.uji.wise.maps.service.AndroidGeocoderMapProvider
 import es.uji.wise.maps.service.AndroidSessionStore
@@ -19,6 +20,9 @@ class MainActivity : ComponentActivity() {
     private val appContainer by lazy {
         WiseAppGraph.getOrCreate {
             WiseAppContainer(
+                appStateRepository = AndroidAppStateRepository(
+                    getSharedPreferences("wise_maps_state", MODE_PRIVATE)
+                ),
                 sessionManager = SessionManager(
                     sessionStore = AndroidSessionStore(applicationContext)
                 ),
@@ -31,6 +35,11 @@ class MainActivity : ComponentActivity() {
                 routePreferencesRepository = AndroidRoutePreferencesRepository(applicationContext)
             )
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) appContainer.saveAppState()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
