@@ -23,9 +23,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,9 +74,8 @@ fun WiseMapsApp(
     val routeState by routeViewModel.uiState.collectAsStateWithLifecycle()
 
     val isAuthenticated = authState.activeSession?.autenticado == true
-    var currentDestination by remember(authState.activeSession?.email) {
-        mutableStateOf(if (isAuthenticated) WiseDestination.MAP else WiseDestination.ACCOUNT)
-    }
+    val presentation by appContainer.presentation.collectAsStateWithLifecycle()
+    val currentDestination = presentation.destination
 
     LaunchedEffect(authState.activeSession?.email, isAuthenticated) {
         appContainer.restoreAppState()
@@ -128,7 +124,9 @@ fun WiseMapsApp(
                                 text = when (currentDestination) {
                                     WiseDestination.MAP -> "Añadir POI"
                                     WiseDestination.ROUTES -> "Planificar ruta"
-                                    else -> "Wise Maps"
+                                    WiseDestination.ACCOUNT -> "Mi cuenta"
+                                    WiseDestination.PLACES -> "Mis lugares"
+                                    WiseDestination.VEHICLES -> "Mis vehículos"
                                 },
                                 style = MaterialTheme.typography.titleLarge
                             )
@@ -171,7 +169,7 @@ fun WiseMapsApp(
                     NavigationBarItem(
                         selected = currentDestination == destination,
                         onClick = {
-                            currentDestination = destination
+                            appContainer.selectDestination(destination)
                             if (destination == WiseDestination.PLACES) {
                                 placesViewModel.refreshPlaces(silentIfNotLoggedIn = false)
                             }
@@ -214,15 +212,16 @@ fun WiseMapsApp(
                 onEmailChange = authViewModel::onEmailChange,
                 onPasswordChange = authViewModel::onPasswordChange,
                 onTogglePasswordVisibility = authViewModel::togglePasswordVisibility,
-                onRememberSessionChange = authViewModel::onRememberSessionChange,
+                lastSave = presentation.lastSave,
                 onTermsAcceptanceChange = authViewModel::onTermsAcceptanceChange,
                 onRequestPasswordRecovery = authViewModel::requestPasswordRecovery,
                 onSubmit = authViewModel::submit,
                 onLogout = {
+                    appContainer.selectDestination(WiseDestination.MAP)
                     appContainer.saveAppState()
                     authViewModel.logout()
                 },
-                onGoToMap = { currentDestination = WiseDestination.MAP },
+                onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
                 onDismissBanner = authViewModel::dismissBanner,
                 modifier = screenModifier,
                 preferencesContent = { email ->
@@ -260,8 +259,8 @@ fun WiseMapsApp(
                 onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
                 onCalculateRoute = routeViewModel::calculateRoute,
                 onSaveRoute = routeViewModel::saveCurrentRoute,
-                onGoToPlaces = { currentDestination = WiseDestination.PLACES },
-                onGoToVehicles = { currentDestination = WiseDestination.VEHICLES },
+                onGoToPlaces = { appContainer.selectDestination(WiseDestination.PLACES) },
+                onGoToVehicles = { appContainer.selectDestination(WiseDestination.VEHICLES) },
                 onDismissBanner = routeViewModel::dismissBanner,
                 modifier = screenModifier
             )
@@ -272,13 +271,13 @@ fun WiseMapsApp(
                 onRefresh = { placesViewModel.refreshPlaces(silentIfNotLoggedIn = false) },
                 onSelectPlaceOnMap = { place ->
                     placesViewModel.focusPlace(place)
-                    currentDestination = WiseDestination.MAP
+                    appContainer.selectDestination(WiseDestination.MAP)
                 },
                 onRequestDelete = placesViewModel::requestPlaceDeletion,
                 onConfirmDelete = placesViewModel::confirmPlaceDeletion,
                 onCancelDelete = placesViewModel::cancelPlaceDeletion,
-                onGoToMap = { currentDestination = WiseDestination.MAP },
-                onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
+                onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
+                onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                 onDismissBanner = placesViewModel::dismissBanner,
                 modifier = screenModifier
             )
@@ -297,7 +296,7 @@ fun WiseMapsApp(
                 onSaveEdit = vehiclesViewModel::saveEdit,
                 onSelectDefaultMobility = vehiclesViewModel::selectDefaultMobility,
                 onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
-                onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
+                onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
                 onDeleteVehicle = vehiclesViewModel::deleteVehicle,
                 modifier = screenModifier

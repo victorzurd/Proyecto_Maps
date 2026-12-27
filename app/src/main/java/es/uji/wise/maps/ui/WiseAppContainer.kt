@@ -44,6 +44,8 @@ import es.uji.wise.maps.ui.places.PlacesViewModel
 import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.routes.RouteViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Contenedor de inyección de dependencias manual de Wise Maps.
@@ -95,7 +97,16 @@ class WiseAppContainer(
     appStateRepository: AppStateRepository? = null
 ) {
     private val persistence = appStateRepository?.let { AppStateService(it, sessionManager) }
-    private val restoredUsers = mutableSetOf<String>()
+    private val restoredUsers = mutableMapOf<String, AppPresentation>()
+    private val current = MutableStateFlow(AppPresentation())
+    val presentation = current.asStateFlow()
+
+    fun selectDestination(destination: WiseDestination) {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
+        val previous = restoredUsers[email] ?: return
+        current.value = previous.copy(destination = destination)
+        restoredUsers[email] = current.value
+    }
 
     init {
         restoreAppState()
@@ -103,13 +114,19 @@ class WiseAppContainer(
 
     // Los repositorios viven durante todo el proceso, incluso al rotar o cambiar de cuenta.
     fun restoreAppState() {
-        val service = persistence ?: return
-        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
-        if (email in restoredUsers) return
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email
+        if (email == null) {
+            current.value = AppPresentation()
+            return
+        }
+        restoredUsers[email]?.let {
+            current.value = it
+            return
+        }
 
         val initial = snapshot(email)
-        val result = service.start(initialState = initial) as? StartupResult.Restored ?: return
-        val state = result.state
+        val result = persistence?.start(initialState = initial)
+        val state = (result as? StartupResult.Restored)?.state ?: initial
         if (state != initial) {
             // Una copia vacía también sustituye los lugares de demostración.
             initial.lugares.forEach { placeRepository.deleteByName(email, it.nombre) }
@@ -119,12 +136,21 @@ class WiseAppContainer(
             state.movilidadDefecto?.let { vehicleRepository.saveDefaultMobility(email, it) }
             state.tipoRutaDefecto?.let { routePreferencesRepository.saveDefaultRouteType(email, it) }
         }
-        restoredUsers.add(email)
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
     }
 
     fun saveAppState() {
         val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
-        if (email in restoredUsers) persistence?.closeNormally(snapshot(email))
+        val service = persistence ?: return
+        val previous = restoredUsers[email] ?: return
+        val state = snapshot(email).copy(
+            lastScreen = previous.destination.name,
+            savedAtMillis = System.currentTimeMillis()
+        )
+        service.closeNormally(state)
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
     }
 
     private fun snapshot(email: String) = AppState(

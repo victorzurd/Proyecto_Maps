@@ -16,8 +16,10 @@ import es.uji.wise.maps.service.AppStateService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.StartupResult
 import es.uji.wise.maps.ui.WiseAppContainer
+import es.uji.wise.maps.ui.WiseDestination
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.anyString
@@ -84,6 +86,7 @@ class HU23RestoreAppStateIntegrationTest {
         first.routeRepository.save(email, route)
         first.vehicleRepository.saveDefaultMobility(email, bike.nombre)
         first.routePreferencesRepository.saveDefaultRouteType(email, "más corta")
+        first.selectDestination(WiseDestination.PLACES)
         first.saveAppState()
 
         val reopened = open()
@@ -94,5 +97,21 @@ class HU23RestoreAppStateIntegrationTest {
         assertEquals(listOf(route), reopened.routeRepository.findAllByUser(email))
         assertEquals(bike.nombre, reopened.vehicleRepository.findDefaultMobility(email))
         assertEquals("más corta", reopened.routePreferencesRepository.findDefaultRouteType(email))
+        val restored = reopened.presentation.value
+        assertEquals(WiseDestination.PLACES, restored.destination)
+        val copy = requireNotNull(restored.lastSave)
+        assertTrue(copy.timestamp > 0)
+        assertEquals(1, copy.places)
+        assertEquals(1, copy.vehicles)
+        assertEquals(1, copy.routes)
+
+        reopened.sessionManager.sesionActiva = null
+        reopened.restoreAppState()
+        assertEquals(WiseDestination.ACCOUNT, reopened.presentation.value.destination)
+        assertEquals(null, reopened.presentation.value.lastSave)
+        reopened.sessionManager.sesionActiva = Session("ana@example.com", autenticado = true)
+        reopened.restoreAppState()
+        assertEquals(WiseDestination.MAP, reopened.presentation.value.destination)
+        assertEquals(null, reopened.presentation.value.lastSave)
     }
 }
