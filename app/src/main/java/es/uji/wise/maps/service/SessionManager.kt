@@ -10,6 +10,10 @@ interface SessionStore {
     fun save(session: Session?)
 }
 
+interface AccountSessionStore : SessionStore {
+    fun clearDeletedAccount(email: String)
+}
+
 class SessionManager(
     initialSession: Session? = null,
     private val sessionStore: SessionStore? = null
@@ -17,9 +21,20 @@ class SessionManager(
     private val _sessionState = MutableStateFlow(initialSession ?: sessionStore?.load())
     val sessionState: StateFlow<Session?> = _sessionState.asStateFlow()
 
+    @Synchronized
+    internal fun clearDeletedAccount(session: Session) {
+        check(sesionActiva == session)
+        if (sessionStore is AccountSessionStore) {
+            sessionStore.clearDeletedAccount(session.email)
+        } else {
+            sessionStore?.save(null)
+        }
+        _sessionState.value = null
+    }
+
     var sesionActiva: Session?
         get() = _sessionState.value
-        set(value) {
+        @Synchronized set(value) {
             _sessionState.value = value
             sessionStore?.save(value)
         }

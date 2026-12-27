@@ -4,9 +4,15 @@ import es.uji.wise.maps.model.AccountDeletionCancelledException
 import es.uji.wise.maps.model.AccountDeletionFailedException
 import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
+import es.uji.wise.maps.repository.RoutePreferencesRepository
+import es.uji.wise.maps.service.AccountDeletionService
+import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.SessionStore
 import es.uji.wise.maps.testing.HU04Accounts
+import es.uji.wise.maps.ui.auth.AuthViewModel
+import es.uji.wise.maps.ui.components.BannerKind
+import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -23,6 +29,47 @@ class HU04DeleteAccountIntegrationTest {
     private val juan = accounts.juan
     private val activeSession = Session(juan.email, autenticado = true)
     private val store = mock(SessionStore::class.java)
+
+    @Test
+    fun `E4 un fallo al borrar preferencias restaura los catálogos y no toca la sesión`() {
+        accounts.saveWithData(juan, defaultRouteType = "más corta")
+        val sessions = SessionManager(activeSession, store)
+        val preferences = mock(RoutePreferencesRepository::class.java)
+        `when`(preferences.deleteDefaultRouteType(juan.email)).thenThrow(IllegalStateException())
+        val service = AccountDeletionService(
+            accounts.users, accounts.places, accounts.vehicles, accounts.routes, preferences, sessions
+        )
+
+        assertThrows(AccountDeletionFailedException::class.java) { service.deleteAccount(true) }
+
+        verify(preferences).deleteDefaultRouteType(juan.email)
+        accounts.assertIntact(juan, defaultRouteType = "más corta")
+        assertEquals(activeSession, sessions.sesionActiva)
+        verifyNoInteractions(store)
+    }
+
+    @Test
+    fun `el perfil permite cancelar y limpia los datos visibles solo al confirmar`() {
+        accounts.saveWithData(juan, defaultRouteType = "más corta")
+        val sessions = SessionManager(activeSession, store)
+        val profile = AuthViewModel(
+            AuthService(accounts.users, sessions), accounts.users, sessions,
+            accounts.deletionService(sessions), Dispatchers.Unconfined
+        )
+        profile.onEmailChange(juan.email)
+        profile.deleteAccount(false)
+        assertEquals(activeSession, profile.uiState.value.activeSession)
+        assertEquals(BannerKind.INFO, profile.uiState.value.banner?.kind)
+        verifyNoInteractions(store)
+
+        profile.deleteAccount(true)
+        val state = profile.uiState.value
+        assertNull(state.activeSession)
+        assertNull(state.activeUserName)
+        assertEquals("", state.email)
+        assertEquals(BannerKind.SUCCESS, state.banner?.kind)
+        verify(store).save(null)
+    }
 
     @Test
     fun `E1 eliminar una cuenta sin datos asociados también borra la sesión persistida`() {

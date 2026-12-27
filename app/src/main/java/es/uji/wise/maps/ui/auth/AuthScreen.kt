@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -35,6 +36,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +75,7 @@ fun AuthScreen(
     onRequestPasswordRecovery: () -> Unit,
     onSubmit: () -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: (Boolean) -> Unit,
     onGoToMap: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
@@ -121,6 +127,38 @@ fun AuthScreen(
                 onLogout = onLogout
             )
             preferencesContent(session.email)
+            var confirmDeletion by remember(session.email) { mutableStateOf(false) }
+            TextButton(
+                onClick = { confirmDeletion = true },
+                enabled = !uiState.deletingAccount,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Eliminar cuenta", color = MaterialTheme.colorScheme.error)
+            }
+            if (confirmDeletion || uiState.deletingAccount) {
+                fun finish(confirmed: Boolean) {
+                    if (uiState.deletingAccount) return
+                    confirmDeletion = false
+                    onDeleteAccount(confirmed)
+                }
+                AlertDialog(
+                    onDismissRequest = { finish(false) },
+                    title = { Text(if (uiState.deletingAccount) "Procesando…" else "¿Eliminar tu cuenta?") },
+                    text = {
+                        Text("Se eliminarán la cuenta de ${session.email}, sus lugares, vehículos, rutas guardadas y preferencias. Esta acción es irreversible.")
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { finish(true) }, enabled = !uiState.deletingAccount) {
+                            Text("Eliminar cuenta", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { finish(false) }, enabled = !uiState.deletingAccount) {
+                            Text("Cancelar")
+                        }
+                    }
+                )
+            }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().clip(CircleShape).background(AuthTab).padding(4.dp),
@@ -430,7 +468,7 @@ private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () ->
                 Text("Explorar mapa y guardar lugares")
             }
             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-                Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
+                Text("Cerrar sesión", color = AuthTeal)
             }
         }
     }
