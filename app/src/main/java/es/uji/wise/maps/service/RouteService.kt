@@ -165,6 +165,11 @@ class RouteService(
         return snapshot
     }
 
+    /** HU-18: Consultar las rutas guardadas del usuario activo. */
+    fun getSavedRoutes(): List<Route> {
+        TODO("Not implemented yet - ATDD Red Phase")
+    }
+
     private fun resolveTransport(
         userEmail: String,
         mobility: String?,
