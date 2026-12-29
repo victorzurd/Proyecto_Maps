@@ -165,11 +165,17 @@ class RouteService(
         return snapshot
     }
 
-    /** HU-18: Consultar las rutas guardadas del usuario activo. */
+    /**
+     * HU-18: Consultar exclusivamente las rutas históricas del usuario activo.
+     * No se recalculan rutas ni costes, y se conserva la instantánea guardada.
+     */
     fun getSavedRoutes(): List<Route> {
-        TODO("Not implemented yet - ATDD Red Phase")
-    }
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
 
+        return routeRepository.findAllByUser(session.email)
+            .sortedWith(compareByDescending<Route> { it.favorito }.thenBy { it.ordenAlta })
+    }
     private fun resolveTransport(
         userEmail: String,
         mobility: String?,
