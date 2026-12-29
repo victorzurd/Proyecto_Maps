@@ -4,6 +4,8 @@ class DuplicateUserException(message: String = "El usuario con este correo ya ex
 class InvalidUserDataException(message: String = "Datos de registro inválidos") : RuntimeException(message)
 class InvalidCredentialsException(message: String = "Credenciales inválidas") : RuntimeException(message)
 class NoActiveSessionException(message: String = "No hay sesión activa para cerrar") : RuntimeException(message)
+class AccountDeletionCancelledException : RuntimeException("Operación cancelada. La cuenta permanece activa.")
+class AccountDeletionFailedException(cause: Throwable) : RuntimeException("No se pudo eliminar la cuenta", cause)
 class UnauthorizedActionException(message: String = "Acción no autorizada") : RuntimeException(message)
 class InvalidCoordinatesException(message: String = "Coordenadas fuera de rango válido") : RuntimeException(message)
 class DuplicatePlaceException(message: String = "Ya existe un lugar con ese nombre") : RuntimeException(message)

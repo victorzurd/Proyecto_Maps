@@ -218,6 +218,7 @@ fun WiseMapsApp(
                 onRequestPasswordRecovery = authViewModel::requestPasswordRecovery,
                 onSubmit = authViewModel::submit,
                 onLogout = authViewModel::logout,
+                onDeleteAccount = authViewModel::deleteAccount,
                 onGoToMap = { currentDestination = WiseDestination.MAP },
                 onDismissBanner = authViewModel::dismissBanner,
                 modifier = screenModifier,

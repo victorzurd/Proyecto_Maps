@@ -11,6 +11,12 @@ import es.uji.wise.maps.model.normalizedVehicleName
 
 class InMemoryUserRepository(initialUsers: List<User> = emptyList()) : UserRepository {
     private val users = initialUsers.toMutableList()
+    override fun deleteByEmail(userEmail: String): Deletion {
+        val index = users.indexOfFirst { it.email.equals(userEmail, ignoreCase = true) }
+        val user = if (index >= 0) users.removeAt(index) else null
+        return Deletion { if (user != null) users.add(index, user) }
+    }
+
     override fun findAll(): List<User> = users.toList()
     override fun findByEmail(email: String): User? =
         users.find { it.email.equals(email, ignoreCase = true) }
@@ -23,6 +29,12 @@ class InMemoryPlaceRepository(
     initialPlaces: Map<String, List<PlaceOfInterest>> = emptyMap()
 ) : PlaceRepository {
     private val placesByUser = initialPlaces.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val places = placesByUser.remove(userEmail)
+        return Deletion { synchronized(this) { if (places != null) placesByUser[userEmail] = places } }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<PlaceOfInterest> =
@@ -52,6 +64,18 @@ class InMemoryVehicleRepository(
 ) : VehicleRepository {
     private val vehiclesByUser = initialVehicles.mapValues { it.value.toMutableList() }.toMutableMap()
     private val defaultMobilityByUser = initialDefaultMobility.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val vehicles = vehiclesByUser.remove(userEmail)
+        val mobility = defaultMobilityByUser.remove(userEmail)
+        return Deletion {
+            synchronized(this) {
+                if (vehicles != null) vehiclesByUser[userEmail] = vehicles
+                if (mobility != null) defaultMobilityByUser[userEmail] = mobility
+            }
+        }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<Vehicle> =
@@ -115,6 +139,12 @@ class InMemoryRouteRepository(
     initialRoutes: Map<String, List<Route>> = emptyMap()
 ) : RouteRepository {
     private val routesByUser = initialRoutes.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val routes = routesByUser.remove(userEmail)
+        return Deletion { synchronized(this) { if (routes != null) routesByUser[userEmail] = routes } }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<Route> =
