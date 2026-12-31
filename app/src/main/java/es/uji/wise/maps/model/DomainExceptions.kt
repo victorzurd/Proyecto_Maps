@@ -57,6 +57,7 @@ class InvalidBodyWeightException(
 class InvalidDefaultMobilityException(
     message: String = "Vehículo o modo de transporte no válido"
 ) : RuntimeException(message)
+class SavedRouteNotFoundException : RuntimeException("Ruta guardada no encontrada")
 class DuplicateRouteException(
     message: String = "La ruta ya está guardada"
 ) : RuntimeException(message)

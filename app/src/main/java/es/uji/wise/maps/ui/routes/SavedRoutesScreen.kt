@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.SavedRouteKey
+import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.map.WiseMapView
 import es.uji.wise.maps.ui.theme.WiseIcons
 import es.uji.wise.maps.ui.theme.WiseOrange
@@ -37,9 +39,34 @@ internal fun SavedRoutesScreen(
     onSelect: (SavedRouteKey) -> Unit,
     onToggleFavorite: (SavedRouteKey) -> Unit = {},
     onCloseDetail: () -> Unit,
+    onRequestDelete: (SavedRouteKey) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onDismissBanner: () -> Unit,
     onBackToPlanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    uiState.savedRoutePendingDeletion?.let { route ->
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("¿Eliminar ruta guardada?") },
+            text = {
+                Text(
+                    "Se eliminará la ruta de ${route.origen} a ${route.destino} " +
+                        "(${listOfNotNull(route.movilidad, route.vehiculo, route.criterio).joinToString(" · ")})."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDelete) { Text("Cancelar") }
+            }
+        )
+    }
+
     val selected = uiState.selectedSavedRoute
     if (selected != null) {
         Column(
@@ -48,6 +75,10 @@ internal fun SavedRoutesScreen(
         ) {
             TextButton(onClick = onCloseDetail) { Text("Volver a mis rutas") }
             Text("Ruta guardada", style = MaterialTheme.typography.titleLarge)
+            uiState.savedRoutesBanner?.let { StatusBannerCard(it, onDismissBanner) }
+            TextButton(onClick = { onRequestDelete(selected.savedKey()) }) {
+                Text("Eliminar ruta", color = MaterialTheme.colorScheme.error)
+            }
             if (selected.favorito) {
                 Text("★ Favorita", color = MaterialTheme.colorScheme.primary)
             }
@@ -93,6 +124,9 @@ internal fun SavedRoutesScreen(
                 TextButton(onClick = onRefresh) { Text("Actualizar") }
             }
         }
+        uiState.savedRoutesBanner?.let { banner ->
+            item { StatusBannerCard(banner, onDismissBanner) }
+        }
         val error = uiState.savedRoutesError
         if (error != null) {
             item {
@@ -113,7 +147,8 @@ internal fun SavedRoutesScreen(
                 SavedRouteListItem(
                     route = route,
                     onClick = { onSelect(route.savedKey()) },
-                    onToggleFavorite = { onToggleFavorite(route.savedKey()) }
+                    onToggleFavorite = { onToggleFavorite(route.savedKey()) },
+                    onDelete = { onRequestDelete(route.savedKey()) }
                 )
             }
         }
@@ -124,7 +159,8 @@ internal fun SavedRoutesScreen(
 private fun SavedRouteListItem(
     route: Route,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit
 ) {
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -157,7 +193,15 @@ private fun SavedRouteListItem(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text("Ver trayecto", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = onClick) { Text("Ver trayecto") }
+                    TextButton(onClick = onDelete) {
+                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
             IconButton(onClick = onToggleFavorite) {
                 Icon(

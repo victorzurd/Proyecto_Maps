@@ -147,6 +147,11 @@ class CrashSafeRouteRepository(
         }
     }
 
+    override fun deleteByKey(userEmail: String, key: SavedRouteKey): Boolean =
+        recovery.recordMutation(userEmail, "route:deleteByKey") {
+            delegate.deleteByKey(userEmail, key)
+        }
+
     override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean =
         recovery.recordMutation(userEmail, "route:updateFavorite") {
             delegate.updateFavorite(userEmail, key, favorito)
