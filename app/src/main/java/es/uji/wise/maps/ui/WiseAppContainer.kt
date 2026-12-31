@@ -5,7 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.repository.CrashSafePlaceRepository
+import es.uji.wise.maps.repository.CrashSafeRoutePreferencesRepository
+import es.uji.wise.maps.repository.CrashSafeRouteRepository
 import es.uji.wise.maps.repository.CrashSafeStore
+import es.uji.wise.maps.repository.CrashSafeUserRepository
+import es.uji.wise.maps.repository.CrashSafeVehicleRepository
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
 import es.uji.wise.maps.repository.InMemoryRoutePreferencesRepository
 import es.uji.wise.maps.repository.InMemoryRouteRepository
@@ -19,6 +24,7 @@ import es.uji.wise.maps.repository.VehicleRepository
 import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.AccountDeletionService
 import es.uji.wise.maps.service.CarRouteCostStrategy
+import es.uji.wise.maps.service.CrashRecoveryService
 import es.uji.wise.maps.service.CyclingCaloriesRouteCostStrategy
 import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
@@ -51,53 +57,125 @@ import kotlinx.coroutines.flow.asStateFlow
  * Centraliza el cableado entre repositorios (actualmente en memoria y preparados
  * para sustituirse por Firebase Auth / Cloud Firestore), servicios de dominio y ViewModels.
  */
-class WiseAppContainer(
-    includeDemoAccount: Boolean = true,
-    val userRepository: UserRepository = InMemoryUserRepository(
-        initialUsers = if (!includeDemoAccount) emptyList() else listOf(
-            User("Juan Pérez", "juan@example.com", "Pass1234")
-        )
-    ),
-    val placeRepository: PlaceRepository = InMemoryPlaceRepository(
-        initialPlaces = if (!includeDemoAccount) emptyMap() else mapOf(
-            "juan@example.com" to listOf(
-                PlaceOfInterest(
-                    nombre = "Universitat Jaume I",
-                    latitud = 39.9945,
-                    longitud = -0.0688,
-                    favorito = true,
-                    ordenAlta = 1
-                ),
-                PlaceOfInterest(
-                    nombre = "Castellón de la Plana",
-                    latitud = 39.9864,
-                    longitud = -0.0513,
-                    favorito = false,
-                    ordenAlta = 2
-                ),
-                PlaceOfInterest(
-                    nombre = "Valencia",
-                    latitud = 39.4699,
-                    longitud = -0.3763,
-                    favorito = true,
-                    ordenAlta = 3
+class WiseAppContainer private constructor(
+    rawUserRepository: UserRepository,
+    rawPlaceRepository: PlaceRepository,
+    rawVehicleRepository: VehicleRepository,
+    val sessionManager: SessionManager,
+    mapProvider: MapProvider,
+    routeProvider: RouteProvider,
+    fuelPriceProvider: FuelPriceProvider,
+    electricityPriceProvider: ElectricityPriceProvider,
+    energyPriceCache: EnergyPriceCache,
+    rawRoutePreferencesRepository: RoutePreferencesRepository,
+    rawRouteRepository: RouteRepository,
+    val crashSafeStore: CrashSafeStore?,
+    @Suppress("UNUSED_PARAMETER") internalMarker: Unit
+) {
+    constructor(
+        includeDemoAccount: Boolean = true,
+        userRepository: UserRepository = InMemoryUserRepository(
+            initialUsers = if (!includeDemoAccount) emptyList() else listOf(
+                User("Juan Pérez", "juan@example.com", "Pass1234")
+            )
+        ),
+        placeRepository: PlaceRepository = InMemoryPlaceRepository(
+            initialPlaces = if (!includeDemoAccount) emptyMap() else mapOf(
+                "juan@example.com" to listOf(
+                    PlaceOfInterest(
+                        nombre = "Universitat Jaume I",
+                        latitud = 39.9945,
+                        longitud = -0.0688,
+                        favorito = true,
+                        ordenAlta = 1
+                    ),
+                    PlaceOfInterest(
+                        nombre = "Castellón de la Plana",
+                        latitud = 39.9864,
+                        longitud = -0.0513,
+                        favorito = false,
+                        ordenAlta = 2
+                    ),
+                    PlaceOfInterest(
+                        nombre = "Valencia",
+                        latitud = 39.4699,
+                        longitud = -0.3763,
+                        favorito = true,
+                        ordenAlta = 3
+                    )
                 )
             )
-        )
-    ),
-    val vehicleRepository: VehicleRepository = InMemoryVehicleRepository(),
-    val sessionManager: SessionManager = SessionManager(),
-    mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY),
-    routeProvider: RouteProvider = OpenRouteServiceRouteProvider(BuildConfig.ORS_API_KEY),
-    fuelPriceProvider: FuelPriceProvider = DatosGobFuelPriceAdapter(),
-    electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
-    energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
-    val routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
-    val routeRepository: RouteRepository = InMemoryRouteRepository(),
-    val crashSafeStore: CrashSafeStore? = null
-) {
+        ),
+        vehicleRepository: VehicleRepository = InMemoryVehicleRepository(),
+        sessionManager: SessionManager = SessionManager(),
+        mapProvider: MapProvider = OpenRouteServiceMapProvider(BuildConfig.ORS_API_KEY),
+        routeProvider: RouteProvider = OpenRouteServiceRouteProvider(BuildConfig.ORS_API_KEY),
+        fuelPriceProvider: FuelPriceProvider = DatosGobFuelPriceAdapter(),
+        electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
+        energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
+        routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
+        routeRepository: RouteRepository = InMemoryRouteRepository(),
+        crashSafeStore: CrashSafeStore? = null
+    ) : this(
+        rawUserRepository = userRepository,
+        rawPlaceRepository = placeRepository,
+        rawVehicleRepository = vehicleRepository,
+        sessionManager = sessionManager,
+        mapProvider = mapProvider,
+        routeProvider = routeProvider,
+        fuelPriceProvider = fuelPriceProvider,
+        electricityPriceProvider = electricityPriceProvider,
+        energyPriceCache = energyPriceCache,
+        rawRoutePreferencesRepository = routePreferencesRepository,
+        rawRouteRepository = routeRepository,
+        crashSafeStore = crashSafeStore,
+        internalMarker = Unit
+    )
+
     private val _recoveryMessage = MutableStateFlow<String?>(null)
     val recoveryMessage: StateFlow<String?> = _recoveryMessage.asStateFlow()
+
+    val crashRecoveryService: CrashRecoveryService? = crashSafeStore?.let { store ->
+        CrashRecoveryService(
+            store = store,
+            placeRepository = rawPlaceRepository,
+            vehicleRepository = rawVehicleRepository,
+            routeRepository = rawRouteRepository,
+            routePreferencesRepository = rawRoutePreferencesRepository,
+            sessionManager = sessionManager,
+            userRepository = rawUserRepository
+        )
+    }
+
+    val userRepository: UserRepository =
+        if (crashSafeStore != null) CrashSafeUserRepository(rawUserRepository, crashSafeStore) else rawUserRepository
+    val placeRepository: PlaceRepository =
+        if (crashRecoveryService != null) CrashSafePlaceRepository(rawPlaceRepository, crashRecoveryService) else rawPlaceRepository
+    val vehicleRepository: VehicleRepository =
+        if (crashRecoveryService != null) CrashSafeVehicleRepository(rawVehicleRepository, crashRecoveryService) else rawVehicleRepository
+    val routePreferencesRepository: RoutePreferencesRepository =
+        if (crashRecoveryService != null) CrashSafeRoutePreferencesRepository(rawRoutePreferencesRepository, crashRecoveryService) else rawRoutePreferencesRepository
+    val routeRepository: RouteRepository =
+        if (crashRecoveryService != null) CrashSafeRouteRepository(rawRouteRepository, crashRecoveryService) else rawRouteRepository
+
+    init {
+        crashRecoveryService?.hydrateUsers()
+        onSessionActiveChanged()
+    }
+
+    fun onSessionActiveChanged() {
+        val recovery = crashRecoveryService ?: return
+        if (sessionManager.sesionActiva?.autenticado == true) {
+            val result = recovery.recoverAfterRestart()
+            if (result.recoveryMessage != null) {
+                _recoveryMessage.value = result.recoveryMessage
+            }
+        }
+    }
+
+    fun dismissRecoveryMessage() {
+        _recoveryMessage.value = null
+    }
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val accountDeletionService = AccountDeletionService(
         userRepository, placeRepository, vehicleRepository, routeRepository,

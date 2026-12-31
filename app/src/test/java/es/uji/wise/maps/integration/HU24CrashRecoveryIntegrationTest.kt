@@ -54,15 +54,15 @@ class HU24CrashRecoveryIntegrationTest {
         places.save(email, uji)
         prefs.saveDefaultRouteType(email, "más corta")
 
-        verify(mockStore).beginOperation(eq(email), eq("place:save"))
-        verify(mockStore).beginOperation(eq(email), eq("preferences:saveDefaultRouteType"))
+        verify(mockStore).beginOperation(email, "place:save")
+        verify(mockStore).beginOperation(email, "preferences:saveDefaultRouteType")
         verify(mockStore).commitConfirmedState(
-            eq(email),
-            eq(UserStateSnapshot(lugares = listOf(uji), tipoRutaDefecto = null))
+            email,
+            UserStateSnapshot(lugares = listOf(uji), tipoRutaDefecto = null)
         )
         verify(mockStore).commitConfirmedState(
-            eq(email),
-            eq(UserStateSnapshot(lugares = listOf(uji), tipoRutaDefecto = "más corta"))
+            email,
+            UserStateSnapshot(lugares = listOf(uji), tipoRutaDefecto = "más corta")
         )
     }
 

@@ -6,6 +6,7 @@ import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCoordinate
 import es.uji.wise.maps.model.RouteCost
+import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
@@ -88,7 +89,7 @@ class HU24CrashRecoveryAcceptanceTest {
         assertEquals(listOf(place), reopened.placeRepository.findAllByUser(email))
         assertEquals(listOf(tesla), reopened.vehicleRepository.findAllByUser(email))
         assertEquals(listOf(route), reopened.routeRepository.findAllByUser(email))
-        assertEquals("más rápida", reopened.routePreferencesRepository.findDefaultRouteType(email))
+        assertEquals(RouteType.FASTEST, reopened.routePreferencesService.getDefaultRouteType())
         assertEquals("Tesla", reopened.vehicleRepository.findDefaultMobility(email))
         assertNull(reopened.recoveryMessage.value)
     }
