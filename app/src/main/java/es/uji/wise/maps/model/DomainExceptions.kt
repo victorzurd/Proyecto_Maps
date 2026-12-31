@@ -61,3 +61,8 @@ class DuplicateRouteException(
     message: String = "La ruta ya está guardada"
 ) : RuntimeException(message)
 
+class PersistenceCommitException(
+    message: String = "No se pudo confirmar la escritura persistente",
+    cause: Throwable? = null
+) : RuntimeException(message, cause)
+

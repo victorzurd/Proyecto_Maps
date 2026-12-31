@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.repository.CrashSafeStore
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
 import es.uji.wise.maps.repository.InMemoryRoutePreferencesRepository
 import es.uji.wise.maps.repository.InMemoryRouteRepository
@@ -41,6 +42,9 @@ import es.uji.wise.maps.ui.places.PlacesViewModel
 import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.routes.RouteViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Contenedor de inyección de dependencias manual de Wise Maps.
@@ -89,8 +93,11 @@ class WiseAppContainer(
     electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
     energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
     val routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
-    val routeRepository: RouteRepository = InMemoryRouteRepository()
+    val routeRepository: RouteRepository = InMemoryRouteRepository(),
+    val crashSafeStore: CrashSafeStore? = null
 ) {
+    private val _recoveryMessage = MutableStateFlow<String?>(null)
+    val recoveryMessage: StateFlow<String?> = _recoveryMessage.asStateFlow()
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val accountDeletionService = AccountDeletionService(
         userRepository, placeRepository, vehicleRepository, routeRepository,
