@@ -29,7 +29,6 @@ data class AuthUiState(
     val email: String = "",
     val password: String = "",
     val passwordVisible: Boolean = false,
-    val rememberSession: Boolean = true,
     val acceptsTerms: Boolean = false,
     val activeSession: Session? = null,
     val activeUserName: String? = null,
@@ -77,10 +76,6 @@ class AuthViewModel(
 
     fun togglePasswordVisibility() {
         _uiState.update { it.copy(passwordVisible = !it.passwordVisible) }
-    }
-
-    fun onRememberSessionChange(remember: Boolean) {
-        _uiState.update { it.copy(rememberSession = remember) }
     }
 
     fun onTermsAcceptanceChange(accepted: Boolean) {

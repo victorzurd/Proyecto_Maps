@@ -7,5 +7,6 @@ interface PlaceRepository {
     fun findAllByUser(userEmail: String): List<PlaceOfInterest>
     fun save(userEmail: String, place: PlaceOfInterest)
     fun deleteByName(userEmail: String, nombre: String): Boolean
+    fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean
 }
 

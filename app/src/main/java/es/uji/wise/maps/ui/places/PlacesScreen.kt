@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ fun PlacesScreen(
     isAuthenticated: Boolean,
     onRefresh: () -> Unit,
     onSelectPlaceOnMap: (PlaceOfInterest) -> Unit,
+    onToggleFavorite: (PlaceOfInterest) -> Unit = {},
     onRequestDelete: (PlaceOfInterest) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
@@ -111,6 +113,7 @@ fun PlacesScreen(
                     PlaceCard(
                         place = place,
                         onShowOnMap = { onSelectPlaceOnMap(place) },
+                        onToggleFavorite = { onToggleFavorite(place) },
                         onDelete = { onRequestDelete(place) }
                     )
                 }
@@ -139,6 +142,7 @@ fun PlacesScreen(
 private fun PlaceCard(
     place: PlaceOfInterest,
     onShowOnMap: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
     ElevatedCard(
@@ -211,6 +215,13 @@ private fun PlaceCard(
             }
 
             Column(horizontalAlignment = Alignment.End) {
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (place.favorito) WiseIcons.StarFilled else WiseIcons.StarOutline,
+                        contentDescription = if (place.favorito) "Quitar de favoritos" else "Marcar como favorito",
+                        tint = if (place.favorito) WiseOrange else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 FilledTonalButton(
                     onClick = onShowOnMap,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)

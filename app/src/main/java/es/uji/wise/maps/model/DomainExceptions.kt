@@ -66,3 +66,12 @@ class PersistenceCommitException(
     cause: Throwable? = null
 ) : RuntimeException(message, cause)
 
+class ElementNotFoundException(
+    message: String = "Elemento no encontrado"
+) : RuntimeException(message)
+
+class FavoriteSyncException(
+    message: String = "No se pudo actualizar el favorito por falta de conexión",
+    cause: Throwable? = null
+) : RuntimeException(message, cause)
+

@@ -3,8 +3,10 @@ package es.uji.wise.maps.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import es.uji.wise.maps.BuildConfig
+import es.uji.wise.maps.model.AppState
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.repository.AppStateRepository
 import es.uji.wise.maps.repository.CrashSafePlaceRepository
 import es.uji.wise.maps.repository.CrashSafeRoutePreferencesRepository
 import es.uji.wise.maps.repository.CrashSafeRouteRepository
@@ -21,11 +23,14 @@ import es.uji.wise.maps.repository.RoutePreferencesRepository
 import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
-import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.AccountDeletionService
+import es.uji.wise.maps.service.AppStateService
+import es.uji.wise.maps.service.AuthService
+import es.uji.wise.maps.service.StartupResult
 import es.uji.wise.maps.service.CarRouteCostStrategy
 import es.uji.wise.maps.service.CrashRecoveryService
 import es.uji.wise.maps.service.CyclingCaloriesRouteCostStrategy
+import es.uji.wise.maps.service.FavoriteService
 import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.OpenRouteServiceRouteProvider
@@ -69,6 +74,7 @@ class WiseAppContainer private constructor(
     energyPriceCache: EnergyPriceCache,
     rawRoutePreferencesRepository: RoutePreferencesRepository,
     rawRouteRepository: RouteRepository,
+    appStateRepository: AppStateRepository?,
     val crashSafeStore: CrashSafeStore?,
     @Suppress("UNUSED_PARAMETER") internalMarker: Unit
 ) {
@@ -115,6 +121,7 @@ class WiseAppContainer private constructor(
         energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
         routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
         routeRepository: RouteRepository = InMemoryRouteRepository(),
+        appStateRepository: AppStateRepository? = null,
         crashSafeStore: CrashSafeStore? = null
     ) : this(
         rawUserRepository = userRepository,
@@ -128,6 +135,7 @@ class WiseAppContainer private constructor(
         energyPriceCache = energyPriceCache,
         rawRoutePreferencesRepository = routePreferencesRepository,
         rawRouteRepository = routeRepository,
+        appStateRepository = appStateRepository,
         crashSafeStore = crashSafeStore,
         internalMarker = Unit
     )
@@ -158,9 +166,22 @@ class WiseAppContainer private constructor(
     val routeRepository: RouteRepository =
         if (crashRecoveryService != null) CrashSafeRouteRepository(rawRouteRepository, crashRecoveryService) else rawRouteRepository
 
+    private val persistence = appStateRepository?.let { AppStateService(it, sessionManager) }
+    private val restoredUsers = mutableMapOf<String, AppPresentation>()
+    private val current = MutableStateFlow(AppPresentation())
+    val presentation = current.asStateFlow()
+
+    fun selectDestination(destination: WiseDestination) {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
+        val previous = restoredUsers[email] ?: return
+        current.value = previous.copy(destination = destination)
+        restoredUsers[email] = current.value
+    }
+
     init {
         crashRecoveryService?.hydrateUsers()
         onSessionActiveChanged()
+        restoreAppState()
     }
 
     fun onSessionActiveChanged() {
@@ -176,6 +197,57 @@ class WiseAppContainer private constructor(
     fun dismissRecoveryMessage() {
         _recoveryMessage.value = null
     }
+
+    // Los repositorios viven durante todo el proceso, incluso al rotar o cambiar de cuenta.
+    fun restoreAppState() {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email
+        if (email == null) {
+            current.value = AppPresentation()
+            return
+        }
+        restoredUsers[email]?.let {
+            current.value = it
+            return
+        }
+
+        val initial = snapshot(email)
+        val result = persistence?.start(initialState = initial)
+        val state = (result as? StartupResult.Restored)?.state ?: initial
+        val hasCrashSafeSnapshot = crashSafeStore?.loadConfirmedState(email) != null
+        if (!hasCrashSafeSnapshot && state != initial) {
+            // Una copia vacía también sustituye los lugares de demostración.
+            initial.lugares.forEach { placeRepository.deleteByName(email, it.nombre) }
+            state.lugares.forEach { placeRepository.save(email, it) }
+            state.vehiculos.forEach { vehicleRepository.save(email, it) }
+            state.rutasGuardadas.forEach { routeRepository.save(email, it) }
+            state.movilidadDefecto?.let { vehicleRepository.saveDefaultMobility(email, it) }
+            state.tipoRutaDefecto?.let { routePreferencesRepository.saveDefaultRouteType(email, it) }
+        }
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
+    }
+
+    fun saveAppState() {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
+        val service = persistence ?: return
+        val previous = restoredUsers[email] ?: return
+        val state = snapshot(email).copy(
+            lastScreen = previous.destination.name,
+            savedAtMillis = System.currentTimeMillis()
+        )
+        service.closeNormally(state)
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
+    }
+
+    private fun snapshot(email: String) = AppState(
+        lugares = placeRepository.findAllByUser(email),
+        vehiculos = vehicleRepository.findAllByUser(email),
+        rutasGuardadas = routeRepository.findAllByUser(email),
+        tipoRutaDefecto = routePreferencesRepository.findDefaultRouteType(email),
+        movilidadDefecto = vehicleRepository.findDefaultMobility(email)
+    )
+
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val accountDeletionService = AccountDeletionService(
         userRepository, placeRepository, vehicleRepository, routeRepository,
@@ -190,6 +262,12 @@ class WiseAppContainer private constructor(
         priceCache = energyPriceCache
     )
     val routePreferencesService = RoutePreferencesService(routePreferencesRepository, sessionManager)
+    val favoriteService = FavoriteService(
+        placeRepository = placeRepository,
+        vehicleRepository = vehicleRepository,
+        routeRepository = routeRepository,
+        sessionManager = sessionManager
+    )
     val routeService: RouteService = RouteService(
         placeRepository = placeRepository,
         vehicleRepository = vehicleRepository,

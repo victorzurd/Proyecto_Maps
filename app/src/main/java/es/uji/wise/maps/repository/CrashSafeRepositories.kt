@@ -2,6 +2,7 @@ package es.uji.wise.maps.repository
 
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.service.CrashRecoveryService
@@ -68,6 +69,11 @@ class CrashSafePlaceRepository(
         recovery.recordMutation(userEmail, "place:deleteByName") {
             delegate.deleteByName(userEmail, nombre)
         }
+
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean =
+        recovery.recordMutation(userEmail, "place:updateFavorite") {
+            delegate.updateFavorite(userEmail, nombre, favorito)
+        }
 }
 
 class CrashSafeVehicleRepository(
@@ -111,6 +117,11 @@ class CrashSafeVehicleRepository(
         recovery.recordMutation(userEmail, "vehicle:deleteByName") {
             delegate.deleteByName(userEmail, nombre)
         }
+
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean =
+        recovery.recordMutation(userEmail, "vehicle:updateFavorite") {
+            delegate.updateFavorite(userEmail, nombre, favorito)
+        }
 }
 
 class CrashSafeRouteRepository(
@@ -135,6 +146,11 @@ class CrashSafeRouteRepository(
             delegate.save(userEmail, route)
         }
     }
+
+    override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean =
+        recovery.recordMutation(userEmail, "route:updateFavorite") {
+            delegate.updateFavorite(userEmail, key, favorito)
+        }
 }
 
 class CrashSafeRoutePreferencesRepository(

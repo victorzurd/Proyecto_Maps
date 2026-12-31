@@ -15,4 +15,7 @@ interface VehicleRepository {
 
     /** HU-12: Deletes a vehicle by user and vehicle name. */
     fun deleteByName(userEmail: String, nombre: String): Boolean
+
+    /** HU-20: Updates the favorite flag of an existing vehicle. */
+    fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean
 }

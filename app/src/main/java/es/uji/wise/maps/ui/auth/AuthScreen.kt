@@ -51,6 +51,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.theme.WiseIcons
+import es.uji.wise.maps.ui.SaveSummary
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val AuthTeal = Color(0xFF00685F)
 private val AuthInk = Color(0xFF0B1C30)
@@ -67,7 +72,7 @@ fun AuthScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
-    onRememberSessionChange: (Boolean) -> Unit,
+    lastSave: SaveSummary?,
     onTermsAcceptanceChange: (Boolean) -> Unit,
     onRequestPasswordRecovery: () -> Unit,
     onSubmit: () -> Unit,
@@ -96,6 +101,7 @@ fun AuthScreen(
             ActiveSessionCard(
                 userName = uiState.activeUserName,
                 email = session.email,
+                lastSave = lastSave,
                 onGoToMap = onGoToMap,
                 onLogout = onLogout
             )
@@ -221,22 +227,11 @@ fun AuthScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AuthCheckbox(checked = uiState.rememberSession, onCheckedChange = onRememberSessionChange)
-                                Text("Recordar sesión", style = MaterialTheme.typography.bodySmall, color = AuthMuted)
-                            }
-                            Surface(color = Color(0xFFDDF8F3), shape = CircleShape) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(Modifier.size(7.dp).clip(CircleShape).background(AuthTeal))
-                                    Text("GPS activo", style = MaterialTheme.typography.labelSmall, color = AuthTeal)
-                                }
-                            }
+                            Icon(WiseIcons.Lock, null, Modifier.size(18.dp), tint = AuthTeal)
+                            Text("La sesión seguirá abierta en este dispositivo hasta que la cierres en Cuenta.",
+                                style = MaterialTheme.typography.bodySmall, color = AuthMuted)
                         }
                     }
 
@@ -402,7 +397,7 @@ private fun PasswordStrength(password: String) {
 }
 
 @Composable
-private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () -> Unit, onLogout: () -> Unit) {
+private fun ActiveSessionCard(userName: String?, email: String, lastSave: SaveSummary?, onGoToMap: () -> Unit, onLogout: () -> Unit) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -418,6 +413,7 @@ private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () ->
                     Text(email, style = MaterialTheme.typography.bodyMedium, color = AuthMuted)
                 }
             }
+            LocalSavePanel(lastSave)
             Button(onClick = onGoToMap, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = AuthTeal)) {
                 Text("Explorar mapa y guardar lugares")
             }
@@ -426,6 +422,38 @@ private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () ->
                 Spacer(Modifier.width(8.dp))
                 Text("Cerrar sesión", color = AuthTeal)
             }
+        }
+    }
+}
+
+@Composable
+private fun LocalSavePanel(lastSave: SaveSummary?) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(AuthTint).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(if (lastSave == null) WiseIcons.Info else WiseIcons.Check, null, Modifier.size(20.dp), tint = AuthTeal)
+            Text("Guardado automático", style = MaterialTheme.typography.titleSmall, color = AuthTeal)
+        }
+        if (lastSave == null) {
+            Text("Al salir, Wise Maps guardará tus datos y preferencias en este dispositivo.",
+                style = MaterialTheme.typography.bodyMedium, color = AuthInk)
+        } else {
+            val date = Instant.ofEpochMilli(lastSave.timestamp).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale.forLanguageTag("es-ES")))
+            Text("Última copia local · $date", style = MaterialTheme.typography.bodySmall, color = AuthMuted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((label, count) in listOf("Lugares" to lastSave.places, "Vehículos" to lastSave.vehicles, "Rutas" to lastSave.routes)) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(count.toString(), style = MaterialTheme.typography.titleLarge, color = AuthInk, fontWeight = FontWeight.Bold)
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = AuthMuted)
+                    }
+                }
+            }
+            Text("Tus datos y preferencias están disponibles sin conexión.",
+                style = MaterialTheme.typography.bodySmall, color = AuthMuted)
         }
     }
 }
