@@ -221,6 +221,7 @@ fun WiseMapsApp(
                     appContainer.saveAppState()
                     authViewModel.logout()
                 },
+                onDeleteAccount = authViewModel::deleteAccount,
                 onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
                 onDismissBanner = authViewModel::dismissBanner,
                 modifier = screenModifier,
@@ -259,6 +260,10 @@ fun WiseMapsApp(
                 onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
                 onCalculateRoute = routeViewModel::calculateRoute,
                 onSaveRoute = routeViewModel::saveCurrentRoute,
+                onToggleSavedRouteFavorite = routeViewModel::toggleSavedRouteFavorite,
+                onRefreshSavedRoutes = routeViewModel::refreshSavedRoutes,
+                onSelectSavedRoute = routeViewModel::selectSavedRoute,
+                onCloseSavedRoute = routeViewModel::closeSavedRoute,
                 onGoToPlaces = { appContainer.selectDestination(WiseDestination.PLACES) },
                 onGoToVehicles = { appContainer.selectDestination(WiseDestination.VEHICLES) },
                 onDismissBanner = routeViewModel::dismissBanner,
@@ -273,6 +278,7 @@ fun WiseMapsApp(
                     placesViewModel.focusPlace(place)
                     appContainer.selectDestination(WiseDestination.MAP)
                 },
+                onToggleFavorite = placesViewModel::toggleFavorite,
                 onRequestDelete = placesViewModel::requestPlaceDeletion,
                 onConfirmDelete = placesViewModel::confirmPlaceDeletion,
                 onCancelDelete = placesViewModel::cancelPlaceDeletion,
@@ -299,6 +305,7 @@ fun WiseMapsApp(
                 onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
                 onDeleteVehicle = vehiclesViewModel::deleteVehicle,
+                onToggleFavorite = vehiclesViewModel::toggleFavorite,
                 modifier = screenModifier
             )
         }

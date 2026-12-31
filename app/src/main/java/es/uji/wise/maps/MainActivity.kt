@@ -19,13 +19,13 @@ import es.uji.wise.maps.ui.theme.WiseMapsTheme
 class MainActivity : ComponentActivity() {
     private val appContainer by lazy {
         WiseAppGraph.getOrCreate {
+            val store = AndroidSessionStore(applicationContext)
             WiseAppContainer(
+                includeDemoAccount = !store.demoAccountDeleted,
                 appStateRepository = AndroidAppStateRepository(
                     getSharedPreferences("wise_maps_state", MODE_PRIVATE)
                 ),
-                sessionManager = SessionManager(
-                    sessionStore = AndroidSessionStore(applicationContext)
-                ),
+                sessionManager = SessionManager(sessionStore = store),
                 mapProvider = if (BuildConfig.ORS_API_KEY.isBlank()) {
                     AndroidGeocoderMapProvider(applicationContext)
                 } else {

@@ -4,6 +4,7 @@ import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.normalizedPlaceName
@@ -11,6 +12,12 @@ import es.uji.wise.maps.model.normalizedVehicleName
 
 class InMemoryUserRepository(initialUsers: List<User> = emptyList()) : UserRepository {
     private val users = initialUsers.toMutableList()
+    override fun deleteByEmail(userEmail: String): Deletion {
+        val index = users.indexOfFirst { it.email.equals(userEmail, ignoreCase = true) }
+        val user = if (index >= 0) users.removeAt(index) else null
+        return Deletion { if (user != null) users.add(index, user) }
+    }
+
     override fun findAll(): List<User> = users.toList()
     override fun findByEmail(email: String): User? =
         users.find { it.email.equals(email, ignoreCase = true) }
@@ -23,6 +30,12 @@ class InMemoryPlaceRepository(
     initialPlaces: Map<String, List<PlaceOfInterest>> = emptyMap()
 ) : PlaceRepository {
     private val placesByUser = initialPlaces.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val places = placesByUser.remove(userEmail)
+        return Deletion { synchronized(this) { if (places != null) placesByUser[userEmail] = places } }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<PlaceOfInterest> =
@@ -44,6 +57,17 @@ class InMemoryPlaceRepository(
         places.removeAt(index)
         return true
     }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
+        val places = placesByUser[userEmail] ?: return false
+        val normalizedName = nombre.normalizedPlaceName()
+        val index = places.indexOfFirst { it.nombre.normalizedPlaceName() == normalizedName }
+        if (index == -1) return false
+
+        places[index] = places[index].copy(favorito = favorito)
+        return true
+    }
 }
 
 class InMemoryVehicleRepository(
@@ -52,6 +76,18 @@ class InMemoryVehicleRepository(
 ) : VehicleRepository {
     private val vehiclesByUser = initialVehicles.mapValues { it.value.toMutableList() }.toMutableMap()
     private val defaultMobilityByUser = initialDefaultMobility.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val vehicles = vehiclesByUser.remove(userEmail)
+        val mobility = defaultMobilityByUser.remove(userEmail)
+        return Deletion {
+            synchronized(this) {
+                if (vehicles != null) vehiclesByUser[userEmail] = vehicles
+                if (mobility != null) defaultMobilityByUser[userEmail] = mobility
+            }
+        }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<Vehicle> =
@@ -109,12 +145,29 @@ class InMemoryVehicleRepository(
         }
         return true
     }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
+        val vehicles = vehiclesByUser[userEmail] ?: return false
+        val normalizedTarget = nombre.normalizedVehicleName()
+        val index = vehicles.indexOfFirst { it.nombre.normalizedVehicleName() == normalizedTarget }
+        if (index == -1) return false
+
+        vehicles[index] = vehicles[index].copy(favorito = favorito)
+        return true
+    }
 }
 
 class InMemoryRouteRepository(
     initialRoutes: Map<String, List<Route>> = emptyMap()
 ) : RouteRepository {
     private val routesByUser = initialRoutes.mapValues { it.value.toMutableList() }.toMutableMap()
+
+    @Synchronized
+    override fun deleteAllByUser(userEmail: String): Deletion {
+        val routes = routesByUser.remove(userEmail)
+        return Deletion { synchronized(this) { if (routes != null) routesByUser[userEmail] = routes } }
+    }
 
     @Synchronized
     override fun findAllByUser(userEmail: String): List<Route> =
@@ -128,6 +181,16 @@ class InMemoryRouteRepository(
             throw DuplicateRouteException()
         }
         list.add(route)
+    }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean {
+        val routes = routesByUser[userEmail] ?: return false
+        val index = routes.indexOfFirst { it.savedKey() == key }
+        if (index == -1) return false
+
+        routes[index] = routes[index].copy(favorito = favorito)
+        return true
     }
 }
 

@@ -17,11 +17,13 @@ import es.uji.wise.maps.repository.RoutePreferencesRepository
 import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
+import es.uji.wise.maps.service.AccountDeletionService
 import es.uji.wise.maps.service.AppStateService
 import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.StartupResult
 import es.uji.wise.maps.service.CarRouteCostStrategy
 import es.uji.wise.maps.service.CyclingCaloriesRouteCostStrategy
+import es.uji.wise.maps.service.FavoriteService
 import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.OpenRouteServiceRouteProvider
@@ -53,13 +55,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * para sustituirse por Firebase Auth / Cloud Firestore), servicios de dominio y ViewModels.
  */
 class WiseAppContainer(
+    includeDemoAccount: Boolean = true,
     val userRepository: UserRepository = InMemoryUserRepository(
-        initialUsers = listOf(
+        initialUsers = if (!includeDemoAccount) emptyList() else listOf(
             User("Juan Pérez", "juan@example.com", "Pass1234")
         )
     ),
     val placeRepository: PlaceRepository = InMemoryPlaceRepository(
-        initialPlaces = mapOf(
+        initialPlaces = if (!includeDemoAccount) emptyMap() else mapOf(
             "juan@example.com" to listOf(
                 PlaceOfInterest(
                     nombre = "Universitat Jaume I",
@@ -162,6 +165,10 @@ class WiseAppContainer(
     )
 
     val authService: AuthService = AuthService(userRepository, sessionManager)
+    val accountDeletionService = AccountDeletionService(
+        userRepository, placeRepository, vehicleRepository, routeRepository,
+        routePreferencesRepository, sessionManager
+    )
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
     val vehicleService: VehicleService = VehicleService(vehicleRepository, sessionManager)
     val routeCostService: RouteCostService = RouteCostService(
@@ -171,6 +178,12 @@ class WiseAppContainer(
         priceCache = energyPriceCache
     )
     val routePreferencesService = RoutePreferencesService(routePreferencesRepository, sessionManager)
+    val favoriteService = FavoriteService(
+        placeRepository = placeRepository,
+        vehicleRepository = vehicleRepository,
+        routeRepository = routeRepository,
+        sessionManager = sessionManager
+    )
     val routeService: RouteService = RouteService(
         placeRepository = placeRepository,
         vehicleRepository = vehicleRepository,
@@ -215,6 +228,7 @@ class WiseAppContainer(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return AuthViewModel(
                 authService = authService,
+                accountDeletionService = accountDeletionService,
                 userRepository = userRepository,
                 sessionManager = sessionManager
             ) as T

@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,43 +77,25 @@ fun AuthScreen(
     onRequestPasswordRecovery: () -> Unit,
     onSubmit: () -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: (Boolean) -> Unit,
     onGoToMap: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
     preferencesContent: @Composable (String) -> Unit = {}
 ) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(uiState.banner) {
+        if (uiState.banner != null) scroll.scrollTo(0)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AuthCanvas)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         val session = uiState.activeSession
-        if (session?.autenticado != true) Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(AuthTeal),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(WiseIcons.Route, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-            }
-            Text("Wise Maps", style = MaterialTheme.typography.headlineSmall, color = AuthInk, fontWeight = FontWeight.Bold)
-            Text(
-                "Tu gestor inteligente de rutas, vehículos y lugares de interés.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AuthMuted,
-                modifier = Modifier.padding(horizontal = 18.dp)
-            )
-        }
-
         if (session != null && session.autenticado) {
             uiState.banner?.let { StatusBannerCard(banner = it, onDismiss = onDismissBanner) }
             ActiveSessionCard(
@@ -122,7 +106,20 @@ fun AuthScreen(
                 onLogout = onLogout
             )
             preferencesContent(session.email)
+            AccountDeletionSection(
+                email = session.email,
+                deleting = uiState.deletingAccount,
+                onDecision = onDeleteAccount
+            )
         } else {
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(WiseIcons.MapPin, contentDescription = null, tint = AuthTeal, modifier = Modifier.size(32.dp))
+                Text("Wise Maps", style = MaterialTheme.typography.headlineSmall, color = AuthInk, fontWeight = FontWeight.Bold)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().clip(CircleShape).background(AuthTab).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -421,7 +418,9 @@ private fun ActiveSessionCard(userName: String?, email: String, lastSave: SaveSu
                 Text("Explorar mapa y guardar lugares")
             }
             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-                Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
+                Icon(WiseIcons.Logout, contentDescription = null, tint = AuthTeal)
+                Spacer(Modifier.width(8.dp))
+                Text("Cerrar sesión", color = AuthTeal)
             }
         }
     }

@@ -14,4 +14,14 @@ class AndroidRoutePreferencesRepository(context: Context) : RoutePreferencesRepo
     override fun saveDefaultRouteType(userEmail: String, routeType: String) {
         preferences.edit().putString(userEmail, routeType).apply()
     }
+
+    override fun deleteDefaultRouteType(userEmail: String): Deletion {
+        val previous = findDefaultRouteType(userEmail) ?: return Deletion {}
+        val undo = Deletion { check(preferences.edit().putString(userEmail, previous).commit()) }
+        if (!preferences.edit().remove(userEmail).commit()) {
+            undo.restore()
+            error("No se pudo borrar la preferencia de ruta")
+        }
+        return undo
+    }
 }
