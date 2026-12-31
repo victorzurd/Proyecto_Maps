@@ -1,10 +1,15 @@
 package es.uji.wise.maps.acceptance
 
+import es.uji.wise.maps.model.CostUnit
 import es.uji.wise.maps.model.PlaceNotFoundException
 import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.RouteCoordinate
+import es.uji.wise.maps.model.RouteCost
 import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
+import es.uji.wise.maps.repository.InMemoryRouteRepository
 import es.uji.wise.maps.service.PlaceService
 import es.uji.wise.maps.service.SessionManager
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -52,5 +57,33 @@ class HU08DeletePlaceAcceptanceTest {
         assertThrows(UnauthorizedActionException::class.java) { service.deletePlace("Valencia") }
 
         assertEquals(listOf(valencia), repository.findAllByUser(email))
+    }
+
+    @Test
+    fun `E4 conserva las rutas guardadas historicas tras eliminar un lugar`() {
+        val repository = InMemoryPlaceRepository(mapOf(email to listOf(castellon, valencia)))
+        val routeRepository = InMemoryRouteRepository()
+        val historicalRoute = Route(
+            origen = castellon.nombre,
+            destino = valencia.nombre,
+            movilidad = "coche",
+            vehiculo = "Mi Coche",
+            criterio = "más rápida",
+            distanciaKm = 70.0,
+            duracionMin = 55.0,
+            trayecto = listOf(
+                RouteCoordinate(castellon.latitud, castellon.longitud),
+                RouteCoordinate(valencia.latitud, valencia.longitud)
+            ),
+            coste = RouteCost(valor = 6.72, unidad = CostUnit.EUROS),
+            ordenAlta = 1
+        )
+        routeRepository.save(email, historicalRoute)
+        val service = PlaceService(repository, SessionManager(Session(email, autenticado = true)))
+
+        service.deletePlace(valencia.nombre)
+
+        assertEquals(listOf(castellon), service.getPlaces())
+        assertEquals(listOf(historicalRoute), routeRepository.findAllByUser(email))
     }
 }

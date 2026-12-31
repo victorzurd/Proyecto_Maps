@@ -51,4 +51,28 @@ class HU12DeleteVehicleIntegrationTest {
         assertNull(state.defaultMobility)
         assertEquals(BannerKind.SUCCESS, state.banner?.kind)
     }
+
+    @Test
+    fun `el flujo de confirmacion conserva el vehiculo al cancelar y lo elimina al confirmar`() {
+        val repository = InMemoryVehicleRepository(
+            initialVehicles = mapOf(email to listOf(car, bike)),
+            initialDefaultMobility = mapOf(email to car.nombre)
+        )
+        val viewModel = VehiclesViewModel(VehicleService(repository, sessions), sessions)
+        viewModel.refreshVehicles()
+
+        viewModel.requestVehicleDeletion(car)
+        viewModel.cancelVehicleDeletion()
+
+        assertEquals(listOf(car, bike), viewModel.uiState.value.vehicles)
+        assertEquals(car.nombre, viewModel.uiState.value.defaultMobility)
+
+        viewModel.requestVehicleDeletion(car)
+        viewModel.confirmVehicleDeletion()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(bike), state.vehicles)
+        assertNull(state.defaultMobility)
+        assertEquals(BannerKind.SUCCESS, state.banner?.kind)
+    }
 }

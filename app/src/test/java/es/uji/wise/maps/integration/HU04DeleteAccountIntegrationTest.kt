@@ -2,8 +2,11 @@ package es.uji.wise.maps.integration
 
 import es.uji.wise.maps.model.AccountDeletionCancelledException
 import es.uji.wise.maps.model.AccountDeletionFailedException
+import es.uji.wise.maps.model.AppState
 import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
+import es.uji.wise.maps.repository.AppStateRepository
+import es.uji.wise.maps.repository.Deletion
 import es.uji.wise.maps.repository.RoutePreferencesRepository
 import es.uji.wise.maps.service.AccountDeletionService
 import es.uji.wise.maps.service.AuthService
@@ -148,5 +151,58 @@ class HU04DeleteAccountIntegrationTest {
         assertEquals(listOf(juan), accounts.users.findAll())
         accounts.assertIntact(juan, defaultRouteType = "más corta")
         assertEquals(activeSession, sessions.sesionActiva)
+    }
+
+    @Test
+    fun `E1 E4 el borrado de cuenta elimina el AppState cacheado y lo restaura ante rollback`() {
+        val cachedState = AppState(
+            lugares = emptyList(),
+            vehiculos = emptyList(),
+            rutasGuardadas = emptyList(),
+            tipoRutaDefecto = "más corta",
+            movilidadDefecto = "coche",
+            lastScreen = "routes",
+            savedAtMillis = 123456L
+        )
+        val states = mutableMapOf(juan.email to cachedState)
+        val appStateRepository = object : AppStateRepository {
+            override fun load(userEmail: String): AppState? = states[userEmail]
+            override fun save(userEmail: String, state: AppState) {
+                states[userEmail] = state
+            }
+            override fun delete(userEmail: String): Deletion {
+                val previous = states.remove(userEmail)
+                return Deletion { if (previous != null) states[userEmail] = previous }
+            }
+        }
+
+        // Caso rollback: falla el borrado de la sesión persistida y debe restaurar AppState.
+        accounts.saveWithData(juan, defaultRouteType = "más corta")
+        val failingStore = mock(SessionStore::class.java)
+        doThrow(IllegalStateException("Fallo de persistencia")).`when`(failingStore).save(null)
+        val failingSessions = SessionManager(activeSession, failingStore)
+        val failingService = AccountDeletionService(
+            accounts.users, accounts.places, accounts.vehicles, accounts.routes,
+            accounts.preferences, failingSessions, appStateRepository
+        )
+
+        assertThrows(AccountDeletionFailedException::class.java) {
+            failingService.deleteAccount(confirmed = true)
+        }
+        assertEquals(cachedState, appStateRepository.load(juan.email))
+        accounts.assertIntact(juan, defaultRouteType = "más corta")
+
+        // Caso confirmación correcta: elimina también el AppState cacheado.
+        val okStore = mock(SessionStore::class.java)
+        val okSessions = SessionManager(activeSession, okStore)
+        val okService = AccountDeletionService(
+            accounts.users, accounts.places, accounts.vehicles, accounts.routes,
+            accounts.preferences, okSessions, appStateRepository
+        )
+
+        okService.deleteAccount(confirmed = true)
+        assertNull(appStateRepository.load(juan.email))
+        assertNull(accounts.users.findByEmail(juan.email))
+        verify(okStore).save(null)
     }
 }

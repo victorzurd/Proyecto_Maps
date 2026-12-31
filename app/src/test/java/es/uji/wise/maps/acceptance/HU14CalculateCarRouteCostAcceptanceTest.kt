@@ -2,6 +2,7 @@ package es.uji.wise.maps.acceptance
 
 import es.uji.wise.maps.model.CostUnit
 import es.uji.wise.maps.model.EnergyPriceUnavailableException
+import es.uji.wise.maps.model.FuelType
 import es.uji.wise.maps.model.InvalidVehicleForCostException
 import es.uji.wise.maps.model.RouteNotCalculatedException
 import es.uji.wise.maps.model.RouteSummary
@@ -9,9 +10,11 @@ import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.service.RouteCostService
 import es.uji.wise.maps.service.SessionManager
+import es.uji.wise.maps.service.pricing.DatosGobFuelPriceAdapter
 import es.uji.wise.maps.service.pricing.ElectricityPriceProvider
 import es.uji.wise.maps.service.pricing.EnergyPriceCache
 import es.uji.wise.maps.service.pricing.FuelPriceProvider
+import es.uji.wise.maps.service.pricing.ReeElectricityPriceAdapter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -154,6 +157,42 @@ class HU14CalculateCarRouteCostAcceptanceTest {
 
         assertThrows(EnergyPriceUnavailableException::class.java) {
             service.calculateCarRouteCost(RouteSummary(distanciaKm = 100.0, vehiculo = coche))
+        }
+    }
+
+    @Test
+    fun `sanity check - precios de carburante y electricidad en rango verosimil`() {
+        val useLiveServices = System.getProperty("runOrsIntegrationTests", "false")
+            .equals("true", ignoreCase = true)
+
+        if (useLiveServices) {
+            val fuelPrice = DatosGobFuelPriceAdapter()
+                .getAverageFuelPriceEurPerLiter(FuelType.GASOLINA_95)
+            val electricityPrice = ReeElectricityPriceAdapter()
+                .getAverageElectricityPriceEurPerMWh()
+
+            assertTrue(fuelPrice in 0.5..5.0, "Precio gasolina fuera de rango verosímil: $fuelPrice €/L")
+            assertTrue(
+                electricityPrice in 0.0..1000.0,
+                "Precio electricidad fuera de rango verosímil: $electricityPrice €/MWh"
+            )
+        } else {
+            val service = RouteCostService(
+                sessionManager = sessionManager,
+                fuelPriceProvider = FuelPriceProvider { 1.65 },
+                electricityPriceProvider = ElectricityPriceProvider { 120.0 },
+                priceCache = cache
+            )
+            val gasolineCar = Vehicle("Gasolina", "coche", "gasolina", consumoMedio = 6.0)
+            val electricCar = Vehicle("Eléctrico", "coche", "electricidad", consumoMedio = 15.0)
+
+            val gasolineCost = service.calculateCarRouteCost(RouteSummary(100.0, gasolineCar))
+            val electricCost = service.calculateCarRouteCost(RouteSummary(100.0, electricCar))
+
+            assertTrue(gasolineCost.valor > 0.0)
+            assertEquals(CostUnit.EUROS, gasolineCost.unidad)
+            assertTrue(electricCost.valor > 0.0)
+            assertEquals(CostUnit.EUROS, electricCost.unidad)
         }
     }
 }

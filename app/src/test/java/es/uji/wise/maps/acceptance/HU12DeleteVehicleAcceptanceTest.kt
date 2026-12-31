@@ -8,6 +8,7 @@ import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleNotFoundException
+import es.uji.wise.maps.repository.InMemoryRouteRepository
 import es.uji.wise.maps.repository.InMemoryVehicleRepository
 import es.uji.wise.maps.service.SessionManager
 import es.uji.wise.maps.service.VehicleService
@@ -27,6 +28,7 @@ class HU12DeleteVehicleAcceptanceTest {
             initialVehicles = mapOf(email to listOf(car, bike)),
             initialDefaultMobility = mapOf(email to car.nombre)
         )
+        val routeRepository = InMemoryRouteRepository()
         val sessions = SessionManager(Session(email, autenticado = true))
         val service = VehicleService(repository, sessions)
 
@@ -41,11 +43,13 @@ class HU12DeleteVehicleAcceptanceTest {
             trayecto = listOf(RouteCoordinate(39.986, -0.051), RouteCoordinate(39.469, -0.376)),
             coste = RouteCost(valor = 6.72, unidad = CostUnit.EUROS)
         )
+        routeRepository.save(email, historicalRoute)
 
         service.deleteVehicle("Mi Coche")
 
         assertEquals(listOf(bike), service.getVehicles())
         assertNull(repository.findDefaultMobility(email))
+        assertEquals(listOf(historicalRoute), routeRepository.findAllByUser(email))
         assertEquals("Mi Coche", historicalRoute.vehiculo)
         assertEquals(RouteCost(6.72, CostUnit.EUROS), historicalRoute.coste)
     }
