@@ -53,6 +53,7 @@ import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCost
 import es.uji.wise.maps.model.RouteType
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.map.WiseMapView
 import java.util.Locale
@@ -73,11 +74,29 @@ fun RouteScreen(
     onUseDefaultPreferencesChanged: (Boolean) -> Unit,
     onCalculateRoute: () -> Unit,
     onSaveRoute: () -> Unit,
+    onRefreshSavedRoutes: () -> Unit,
+    onSelectSavedRoute: (SavedRouteKey) -> Unit,
+    onCloseSavedRoute: () -> Unit,
     onGoToPlaces: () -> Unit,
     onGoToVehicles: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSavedRoutes by remember { mutableStateOf(false) }
+    if (showSavedRoutes) {
+        SavedRoutesScreen(
+            uiState = uiState,
+            onRefresh = onRefreshSavedRoutes,
+            onSelect = onSelectSavedRoute,
+            onCloseDetail = onCloseSavedRoute,
+            onBackToPlanner = {
+                onCloseSavedRoute()
+                showSavedRoutes = false
+            },
+            modifier = modifier
+        )
+        return
+    }
     val carVehicles = uiState.cars
     val canUseDefaultPreferences = uiState.defaultMode != null
     val samePlace = uiState.originName.isNotBlank() &&
@@ -107,6 +126,16 @@ fun RouteScreen(
             )
         }
 
+        Button(
+            onClick = {
+                onCloseSavedRoute()
+                onRefreshSavedRoutes()
+                showSavedRoutes = true
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Mis rutas guardadas")
+        }
         if (!hasPlaces) {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -418,10 +447,10 @@ private fun RouteSelectionField(
 }
 
 @Composable
-private fun RouteResultCard(
+internal fun RouteResultCard(
     route: Route,
     isRouteSaved: Boolean,
-    onSaveRoute: () -> Unit,
+    onSaveRoute: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val criterion = RouteType.fromValue(route.criterio)
@@ -493,12 +522,14 @@ private fun RouteResultCard(
                 )
             }
 
-            Button(
-                onClick = onSaveRoute,
-                enabled = !isRouteSaved,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
+            if (onSaveRoute != null) {
+                Button(
+                    onClick = onSaveRoute,
+                    enabled = !isRouteSaved,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
+                }
             }
         }
     }
@@ -527,14 +558,14 @@ private fun MobilityMode.label(): String = when (this) {
     MobilityMode.A_PIE -> "A pie"
 }
 
-private fun formatDuration(minutes: Double): String {
+internal fun formatDuration(minutes: Double): String {
     val totalMinutes = minutes.roundToInt().coerceAtLeast(1)
     val hours = totalMinutes / 60
     val remainingMinutes = totalMinutes % 60
     return if (hours > 0) "${hours} h ${remainingMinutes} min" else "$totalMinutes min"
 }
 
-private fun formatCost(cost: RouteCost): String = when (cost.unidad) {
+internal fun formatCost(cost: RouteCost): String = when (cost.unidad) {
     CostUnit.EUROS -> String.format(SPANISH_LOCALE, "%.2f €", cost.valor)
     CostUnit.KCAL -> String.format(SPANISH_LOCALE, "%.0f kcal", cost.valor)
 }
