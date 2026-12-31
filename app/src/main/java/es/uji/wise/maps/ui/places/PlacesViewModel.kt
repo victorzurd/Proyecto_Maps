@@ -225,15 +225,6 @@ class PlacesViewModel(
                     banner = null
                 )
             }
-        } catch (_: NotImplementedError) {
-            _uiState.update {
-                it.copy(
-                    banner = StatusBanner(
-                        message = "HU-07 (Consulta de lugares) pendiente de fusionar la rama h-07 en it-01.",
-                        kind = BannerKind.INFO
-                    )
-                )
-            }
         } catch (_: UnauthorizedActionException) {
             _uiState.update {
                 it.copy(

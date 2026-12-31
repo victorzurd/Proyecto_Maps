@@ -3,11 +3,14 @@ package es.uji.wise.maps.ui.map
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -17,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -125,7 +129,16 @@ fun MapScreen(
                             }
                         }
                         TextButton(onClick = search, enabled = canSearch) {
-                            Text(if (uiState.isSearchingToponym) "Buscando…" else "Buscar")
+                            if (uiState.isSearchingToponym) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Buscando…")
+                            } else {
+                                Text("Buscar")
+                            }
                         }
                     }
                 },
@@ -148,9 +161,10 @@ fun MapScreen(
                             value = uiState.latitudeInput,
                             onValueChange = onLatitudeChange,
                             label = { Text("Latitud") },
+                            placeholder = { Text("Ej. 39.9945") },
                             singleLine = true,
                             isError = uiState.latitudeInput.isNotBlank() && uiState.selectedLat == null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             colors = fieldColors,
                             modifier = Modifier.weight(1f)
                         )
@@ -158,9 +172,10 @@ fun MapScreen(
                             value = uiState.longitudeInput,
                             onValueChange = onLongitudeChange,
                             label = { Text("Longitud") },
+                            placeholder = { Text("Ej. -0.0688") },
                             singleLine = true,
                             isError = uiState.longitudeInput.isNotBlank() && uiState.selectedLon == null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             colors = fieldColors,
                             modifier = Modifier.weight(1f)
                         )

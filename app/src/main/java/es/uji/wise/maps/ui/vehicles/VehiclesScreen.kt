@@ -68,6 +68,9 @@ fun VehiclesScreen(
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
     onDeleteVehicle: ((Vehicle) -> Unit)? = null,
+    onRequestDelete: ((Vehicle) -> Unit)? = null,
+    onConfirmDelete: () -> Unit = {},
+    onCancelDelete: () -> Unit = {},
     onToggleFavorite: (Vehicle) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -132,7 +135,7 @@ fun VehiclesScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Alta de vehículo (HU-09)", style = MaterialTheme.typography.titleMedium)
+                    Text("Alta de vehículo", style = MaterialTheme.typography.titleMedium)
 
                     OutlinedTextField(
                         value = uiState.nameInput,
@@ -195,7 +198,7 @@ fun VehiclesScreen(
             }
 
             // Lista vehiculos
-            Text("Tus vehículos (HU-10)", style = MaterialTheme.typography.titleMedium)
+            Text("Tus vehículos", style = MaterialTheme.typography.titleMedium)
 
             if (uiState.vehicles.isEmpty()) {
                 Surface(
@@ -223,7 +226,7 @@ fun VehiclesScreen(
                             onSetDefault = { onSelectDefaultMobility(v.nombre) },
                             onToggleFavorite = { onToggleFavorite(v) },
                             onEdit = { onStartEditing(v) },
-                            onDelete = onDeleteVehicle?.let { callback -> { callback(v) } }
+                            onDelete = (onRequestDelete ?: onDeleteVehicle)?.let { callback -> { callback(v) } }
                         )
                     }
                 }
@@ -263,6 +266,23 @@ fun VehiclesScreen(
             },
             confirmButton = { TextButton(onClick = onSaveEdit) { Text("Guardar cambios") } },
             dismissButton = { TextButton(onClick = onCancelEditing) { Text("Cancelar") } }
+        )
+    }
+
+    val pendingDeletion = uiState.vehiclePendingDeletion
+    if (isAuthenticated && pendingDeletion != null) {
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("¿Eliminar vehículo?") },
+            text = { Text("Se eliminará \"${pendingDeletion.nombre}\" de tus vehículos.") },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDelete) { Text("Cancelar") }
+            }
         )
     }
 }
@@ -393,7 +413,9 @@ private fun VehicleCard(
                 }
                 TextButton(onClick = onEdit) { Text("Editar") }
                 onDelete?.let { action ->
-                    TextButton(onClick = action) { Text("Eliminar") }
+                    TextButton(onClick = action) {
+                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

@@ -39,10 +39,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -91,7 +93,7 @@ fun RouteScreen(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showSavedRoutes by remember { mutableStateOf(false) }
+    var showSavedRoutes by rememberSaveable { mutableStateOf(false) }
     if (showSavedRoutes) {
         SavedRoutesScreen(
             uiState = uiState,
@@ -399,7 +401,7 @@ fun RouteScreen(
                         focusedPlace = null,
                         onMapClick = { _, _ -> },
                         route = route,
-                        modifier = Modifier.fillMaxWidth().height(260.dp)
+                        modifier = Modifier.fillMaxWidth().height(260.dp).clip(MaterialTheme.shapes.medium)
                     )
                 }
             }

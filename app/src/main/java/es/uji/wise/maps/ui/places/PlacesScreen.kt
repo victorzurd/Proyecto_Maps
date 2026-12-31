@@ -70,7 +70,7 @@ fun PlacesScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Mis lugares (HU-07)",
+                    text = "Mis lugares",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(

@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.model.Route
@@ -101,7 +102,7 @@ internal fun SavedRoutesScreen(
                         focusedPlace = null,
                         onMapClick = { _, _ -> },
                         route = selected,
-                        modifier = Modifier.fillMaxWidth().height(300.dp)
+                        modifier = Modifier.fillMaxWidth().height(300.dp).clip(MaterialTheme.shapes.medium)
                     )
                 }
             }
@@ -143,7 +144,10 @@ internal fun SavedRoutesScreen(
                 }
             }
         } else {
-            items(uiState.savedRoutes) { route ->
+            items(
+                items = uiState.savedRoutes,
+                key = { "${it.ordenAlta}-${it.savedKey()}" }
+            ) { route ->
                 SavedRouteListItem(
                     route = route,
                     onClick = { onSelect(route.savedKey()) },

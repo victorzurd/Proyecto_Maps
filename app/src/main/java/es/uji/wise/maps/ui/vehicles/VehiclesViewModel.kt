@@ -31,7 +31,8 @@ data class VehiclesUiState(
     val tipoEnergiaInput: String = "combustible",
     val consumoInput: String = "6.5",
     val banner: StatusBanner? = null,
-    val editDraft: VehicleEditDraft? = null
+    val editDraft: VehicleEditDraft? = null,
+    val vehiclePendingDeletion: Vehicle? = null
 )
 
 class VehiclesViewModel(
@@ -215,8 +216,30 @@ class VehiclesViewModel(
         if (isAuthenticated) {
             refreshVehicles(silentIfNotLoggedIn = false)
         } else {
-            _uiState.update { it.copy(vehicles = emptyList(), defaultMobility = null, editDraft = null, banner = null) }
+            _uiState.update {
+                it.copy(
+                    vehicles = emptyList(),
+                    defaultMobility = null,
+                    editDraft = null,
+                    vehiclePendingDeletion = null,
+                    banner = null
+                )
+            }
         }
+    }
+
+    fun requestVehicleDeletion(vehicle: Vehicle) {
+        _uiState.update { it.copy(vehiclePendingDeletion = vehicle) }
+    }
+
+    fun cancelVehicleDeletion() {
+        _uiState.update { it.copy(vehiclePendingDeletion = null) }
+    }
+
+    fun confirmVehicleDeletion() {
+        val vehicle = _uiState.value.vehiclePendingDeletion ?: return
+        _uiState.update { it.copy(vehiclePendingDeletion = null) }
+        deleteVehicle(vehicle)
     }
 
     fun deleteVehicle(vehicle: Vehicle) {

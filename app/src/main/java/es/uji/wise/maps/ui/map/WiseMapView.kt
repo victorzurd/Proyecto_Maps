@@ -1,6 +1,8 @@
 package es.uji.wise.maps.ui.map
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,7 +130,18 @@ fun WiseMapView(
         }
         lifecycle.addObserver(observer)
 
+        val callbacks = object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun onLowMemory() {
+                if (!destroyed) mapView.onLowMemory()
+            }
+            override fun onTrimMemory(level: Int) = Unit
+        }
+        context.registerComponentCallbacks(callbacks)
+
         onDispose {
+            context.unregisterComponentCallbacks(callbacks)
             lifecycle.removeObserver(observer)
             if (!destroyed) {
                 mapView.onPause()
@@ -137,8 +152,7 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(mapView, styleUrl) {
-        styleLoaded = false
+    LaunchedEffect(mapView) {
         mapView.getMapAsync { readyMap ->
             map = readyMap
             readyMap.moveCamera(CameraUpdateFactory.newLatLngZoom(DEFAULT_CENTER_UJI, DEFAULT_ZOOM))
@@ -146,9 +160,14 @@ fun WiseMapView(
                 latestOnMapClick(latLng.latitude, latLng.longitude)
                 true
             }
-            readyMap.setStyle(styleUrl) {
-                styleLoaded = true
-            }
+        }
+    }
+
+    LaunchedEffect(map, styleUrl) {
+        val readyMap = map ?: return@LaunchedEffect
+        styleLoaded = false
+        readyMap.setStyle(styleUrl) {
+            styleLoaded = true
         }
     }
 
@@ -273,10 +292,12 @@ fun WiseMapView(
         ) {
             MapControlButton(
                 label = "+",
+                description = "Acercar mapa",
                 onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn()) }
             )
             MapControlButton(
                 label = "−",
+                description = "Alejar mapa",
                 onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
             )
         }
@@ -286,6 +307,7 @@ fun WiseMapView(
 @Composable
 private fun MapControlButton(
     label: String,
+    description: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -293,7 +315,9 @@ private fun MapControlButton(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         shadowElevation = 4.dp,
-        modifier = Modifier.size(36.dp)
+        modifier = Modifier
+            .size(36.dp)
+            .semantics { contentDescription = description }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

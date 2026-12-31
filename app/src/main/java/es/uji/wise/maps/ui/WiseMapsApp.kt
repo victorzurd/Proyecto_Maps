@@ -136,7 +136,7 @@ fun WiseMapsApp(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = authState.activeSession?.email ?: "Invitado · IT-01",
+                                text = authState.activeSession?.email ?: "Invitado · Wise Maps",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -239,6 +239,7 @@ fun WiseMapsApp(
                 onDeleteAccount = authViewModel::deleteAccount,
                 onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
                 onDismissBanner = authViewModel::dismissBanner,
+                onShowTermsInfo = authViewModel::showTermsInfo,
                 modifier = contentModifier,
                 preferencesContent = { email ->
                     val preferencesViewModel: RoutePreferencesViewModel = viewModel(
@@ -324,6 +325,9 @@ fun WiseMapsApp(
                 onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
                 onDeleteVehicle = vehiclesViewModel::deleteVehicle,
+                onRequestDelete = vehiclesViewModel::requestVehicleDeletion,
+                onConfirmDelete = vehiclesViewModel::confirmVehicleDeletion,
+                onCancelDelete = vehiclesViewModel::cancelVehicleDeletion,
                 onToggleFavorite = vehiclesViewModel::toggleFavorite,
                 modifier = contentModifier
             )

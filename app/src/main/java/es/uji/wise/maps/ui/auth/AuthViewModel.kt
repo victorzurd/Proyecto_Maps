@@ -34,7 +34,22 @@ data class AuthUiState(
     val activeUserName: String? = null,
     val deletingAccount: Boolean = false,
     val banner: StatusBanner? = null
-)
+) {
+    val isEmailValid: Boolean
+        get() = EMAIL_REGEX.matches(email)
+
+    val passwordStrengthScore: Int
+        get() = listOf(
+            password.length >= 6,
+            password.length >= 8 && password.any(Char::isDigit),
+            password.any(Char::isUpperCase) && password.any(Char::isLowerCase),
+            password.any { !it.isLetterOrDigit() }
+        ).count { it }
+
+    private companion object {
+        val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    }
+}
 
 /**
  * ViewModel MVVM (Unidirectional Data Flow) para HU-01 (Registro) y
@@ -82,6 +97,17 @@ class AuthViewModel(
         _uiState.update { it.copy(acceptsTerms = accepted) }
     }
 
+    fun showTermsInfo() {
+        _uiState.update {
+            it.copy(
+                banner = StatusBanner(
+                    message = "Wise Maps almacena tu cuenta, lugares, vehículos y rutas únicamente de forma local en este dispositivo. Puedes eliminar tu cuenta y tus datos en cualquier momento desde Cuenta.",
+                    kind = BannerKind.INFO
+                )
+            )
+        }
+    }
+
     fun requestPasswordRecovery() {
         _uiState.update {
             it.copy(
@@ -113,6 +139,17 @@ class AuthViewModel(
 
     private fun register() {
         val state = _uiState.value
+        if (!state.acceptsTerms) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = "Debes aceptar las Condiciones de Servicio para crear la cuenta.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+            return
+        }
         try {
             val user = authService.register(
                 nombre = state.nombre,
@@ -127,15 +164,6 @@ class AuthViewModel(
                     banner = StatusBanner(
                         message = "Cuenta creada para ${user.nombre} (${user.email}). Ahora puedes iniciar sesión.",
                         kind = BannerKind.SUCCESS
-                    )
-                )
-            }
-        } catch (_: NotImplementedError) {
-            _uiState.update {
-                it.copy(
-                    banner = StatusBanner(
-                        message = "HU-01 (Registro) aún no está fusionada en it-01. En cuanto se acepte la PR #31 funcionará de extremo a extremo.",
-                        kind = BannerKind.INFO
                     )
                 )
             }
@@ -167,15 +195,6 @@ class AuthViewModel(
                     banner = StatusBanner(
                         message = "Sesión iniciada como ${resolvedName ?: session.email}.",
                         kind = BannerKind.SUCCESS
-                    )
-                )
-            }
-        } catch (_: NotImplementedError) {
-            _uiState.update {
-                it.copy(
-                    banner = StatusBanner(
-                        message = "HU-02 (Inicio de sesión) pendiente de fusionar la rama h-02 en it-01.",
-                        kind = BannerKind.INFO
                     )
                 )
             }

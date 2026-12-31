@@ -461,6 +461,7 @@ class RouteViewModel(
             } else {
                 "Ruta quitada de favoritos."
             }
+            val feedback = StatusBanner(message = message, kind = BannerKind.SUCCESS)
             _uiState.update { state ->
                 state.copy(
                     savedRoutes = updatedList,
@@ -472,16 +473,19 @@ class RouteViewModel(
                     } else {
                         state.route
                     },
-                    banner = StatusBanner(message = message, kind = BannerKind.SUCCESS)
+                    banner = feedback,
+                    savedRoutesBanner = feedback
                 )
             }
         } catch (ex: RuntimeException) {
+            val feedback = StatusBanner(
+                message = ex.message ?: "No se pudo actualizar el favorito de la ruta.",
+                kind = BannerKind.ERROR
+            )
             _uiState.update {
                 it.copy(
-                    banner = StatusBanner(
-                        message = ex.message ?: "No se pudo actualizar el favorito de la ruta.",
-                        kind = BannerKind.ERROR
-                    )
+                    banner = feedback,
+                    savedRoutesBanner = feedback
                 )
             }
         }
