@@ -79,11 +79,30 @@ fun RouteScreen(
     onCalculateRoute: () -> Unit,
     onSaveRoute: () -> Unit,
     onToggleSavedRouteFavorite: (SavedRouteKey) -> Unit = {},
+    onRefreshSavedRoutes: () -> Unit,
+    onSelectSavedRoute: (SavedRouteKey) -> Unit,
+    onCloseSavedRoute: () -> Unit,
     onGoToPlaces: () -> Unit,
     onGoToVehicles: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSavedRoutes by remember { mutableStateOf(false) }
+    if (showSavedRoutes) {
+        SavedRoutesScreen(
+            uiState = uiState,
+            onRefresh = onRefreshSavedRoutes,
+            onSelect = onSelectSavedRoute,
+            onToggleFavorite = onToggleSavedRouteFavorite,
+            onCloseDetail = onCloseSavedRoute,
+            onBackToPlanner = {
+                onCloseSavedRoute()
+                showSavedRoutes = false
+            },
+            modifier = modifier
+        )
+        return
+    }
     val carVehicles = uiState.cars
     val canUseDefaultPreferences = uiState.defaultMode != null
     val samePlace = uiState.originName.isNotBlank() &&
@@ -113,6 +132,16 @@ fun RouteScreen(
             )
         }
 
+        Button(
+            onClick = {
+                onCloseSavedRoute()
+                onRefreshSavedRoutes()
+                showSavedRoutes = true
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Mis rutas guardadas")
+        }
         if (!hasPlaces) {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -367,30 +396,6 @@ fun RouteScreen(
                 }
             }
         }
-
-        if (uiState.savedRoutes.isNotEmpty()) {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Mis rutas guardadas (${uiState.savedRoutes.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    uiState.savedRoutes.forEach { savedRoute ->
-                        SavedRouteRow(
-                            route = savedRoute,
-                            onToggleFavorite = { onToggleSavedRouteFavorite(savedRoute.savedKey()) }
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -449,11 +454,11 @@ private fun RouteSelectionField(
 }
 
 @Composable
-private fun RouteResultCard(
+internal fun RouteResultCard(
     route: Route,
     isRouteSaved: Boolean,
-    onSaveRoute: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onSaveRoute: (() -> Unit)?,
+    onToggleFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val criterion = RouteType.fromValue(route.criterio)
@@ -494,7 +499,7 @@ private fun RouteResultCard(
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                     )
                 }
-                if (isRouteSaved) {
+                if (isRouteSaved && onToggleFavorite != null) {
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
                             imageVector = if (route.favorito) WiseIcons.StarFilled else WiseIcons.StarOutline,
@@ -543,60 +548,14 @@ private fun RouteResultCard(
                 )
             }
 
-            Button(
-                onClick = onSaveRoute,
-                enabled = !isRouteSaved,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
-            }
-        }
-    }
-}
-
-@Composable
-private fun SavedRouteRow(
-    route: Route,
-    onToggleFavorite: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "${route.origen} → ${route.destino}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = listOfNotNull(
-                        route.movilidad,
-                        route.vehiculo,
-                        route.criterio,
-                        String.format(SPANISH_LOCALE, "%.1f km", route.distanciaKm),
-                        formatDuration(route.duracionMin),
-                        route.coste?.let(::formatCost)
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (route.favorito) WiseIcons.StarFilled else WiseIcons.StarOutline,
-                    contentDescription = if (route.favorito) "Quitar ruta de favoritos" else "Marcar ruta como favorita",
-                    tint = if (route.favorito) WiseOrange else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (onSaveRoute != null) {
+                Button(
+                    onClick = onSaveRoute,
+                    enabled = !isRouteSaved,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isRouteSaved) "Ruta guardada" else "Guardar ruta")
+                }
             }
         }
     }
@@ -625,14 +584,14 @@ private fun MobilityMode.label(): String = when (this) {
     MobilityMode.A_PIE -> "A pie"
 }
 
-private fun formatDuration(minutes: Double): String {
+internal fun formatDuration(minutes: Double): String {
     val totalMinutes = minutes.roundToInt().coerceAtLeast(1)
     val hours = totalMinutes / 60
     val remainingMinutes = totalMinutes % 60
     return if (hours > 0) "${hours} h ${remainingMinutes} min" else "$totalMinutes min"
 }
 
-private fun formatCost(cost: RouteCost): String = when (cost.unidad) {
+internal fun formatCost(cost: RouteCost): String = when (cost.unidad) {
     CostUnit.EUROS -> String.format(SPANISH_LOCALE, "%.2f €", cost.valor)
     CostUnit.KCAL -> String.format(SPANISH_LOCALE, "%.0f kcal", cost.valor)
 }

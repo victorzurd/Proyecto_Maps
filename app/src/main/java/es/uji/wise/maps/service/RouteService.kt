@@ -170,8 +170,9 @@ class RouteService(
     }
 
     /**
-     * HU-18 / HU-20: Consultar las rutas guardadas del usuario activo ordenadas
-     * con favoritas primero y orden de alta ascendente.
+     * HU-18 / HU-20: Consultar exclusivamente las rutas históricas del usuario activo,
+     * ordenadas con favoritas primero y orden de alta ascendente.
+     * No se recalculan rutas ni costes, y se conserva la instantánea guardada.
      */
     fun getSavedRoutes(): List<Route> {
         val session = sessionManager.sesionActiva

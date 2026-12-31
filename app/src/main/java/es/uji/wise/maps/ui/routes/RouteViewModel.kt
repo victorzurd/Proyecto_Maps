@@ -57,7 +57,9 @@ data class RouteUiState(
     val isRouteSaved: Boolean = false,
     val isCalculating: Boolean = false,
     val banner: StatusBanner? = null,
-    val savedRoutes: List<Route> = emptyList()
+    val savedRoutes: List<Route> = emptyList(),
+    val selectedSavedRoute: Route? = null,
+    val savedRoutesError: String? = null
 ) {
     val cars get() = vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
     val defaultVehicle get() = vehicles.firstOrNull { it.nombre.equals(defaultMobility, ignoreCase = true) }
@@ -105,11 +107,6 @@ class RouteViewModel(
         _uiState.value = RouteUiState()
         refreshPreferences(applyToSelection = true)
         refreshSavedRoutes()
-    }
-
-    fun refreshSavedRoutes() {
-        val routes = runCatching { routeService.getSavedRoutes() }.getOrDefault(emptyList())
-        _uiState.update { it.copy(savedRoutes = routes) }
     }
 
     fun refreshPreferences(applyToSelection: Boolean = false) {
@@ -284,6 +281,43 @@ class RouteViewModel(
         }
     }
 
+    fun refreshSavedRoutes() {
+        try {
+            val routes = routeService.getSavedRoutes()
+            _uiState.update { state ->
+                val selectedKey = state.selectedSavedRoute?.savedKey()
+                state.copy(
+                    savedRoutes = routes,
+                    selectedSavedRoute = routes.firstOrNull { it.savedKey() == selectedKey },
+                    savedRoutesError = null
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    savedRoutes = emptyList(),
+                    selectedSavedRoute = null,
+                    savedRoutesError = if (ex is UnauthorizedActionException) {
+                        "Acción no autorizada"
+                    } else {
+                        "No se pudieron consultar las rutas guardadas."
+                    }
+                )
+            }
+        }
+    }
+
+    fun selectSavedRoute(key: SavedRouteKey) {
+        // La selección siempre se resuelve dentro del listado del usuario activo.
+        refreshSavedRoutes()
+        _uiState.update { state ->
+            state.copy(selectedSavedRoute = state.savedRoutes.firstOrNull { it.savedKey() == key })
+        }
+    }
+
+    fun closeSavedRoute() {
+        _uiState.update { it.copy(selectedSavedRoute = null) }
+    }
     fun saveCurrentRoute() {
         val currentRoute = _uiState.value.route
         try {
@@ -352,6 +386,9 @@ class RouteViewModel(
             _uiState.update { state ->
                 state.copy(
                     savedRoutes = updatedList,
+                    selectedSavedRoute = state.selectedSavedRoute?.let { sel ->
+                        if (sel.savedKey() == key && updatedRoute != null) updatedRoute else sel
+                    },
                     route = if (state.route?.savedKey() == key && updatedRoute != null) {
                         updatedRoute
                     } else {
