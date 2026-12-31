@@ -147,6 +147,29 @@ object WiseIcons {
         }
     }
 
+    val StarOutline: ImageVector by lazy {
+        icon("WiseStarOutline") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 2.5f)
+                lineTo(14.9f, 8.38f)
+                lineTo(21.4f, 9.32f)
+                lineTo(16.7f, 13.9f)
+                lineTo(17.8f, 20.38f)
+                lineTo(12f, 17.32f)
+                lineTo(6.2f, 20.38f)
+                lineTo(7.3f, 13.9f)
+                lineTo(2.6f, 9.32f)
+                lineTo(9.1f, 8.38f)
+                close()
+            }
+        }
+    }
+
     val Refresh: ImageVector by lazy {
         icon("WiseRefresh") {
             path(

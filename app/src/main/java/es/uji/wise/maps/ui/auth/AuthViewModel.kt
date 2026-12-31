@@ -1,6 +1,12 @@
 package es.uji.wise.maps.ui.auth
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import es.uji.wise.maps.model.AccountDeletionCancelledException
+import es.uji.wise.maps.service.AccountDeletionService
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.service.AuthService
@@ -23,10 +29,10 @@ data class AuthUiState(
     val email: String = "",
     val password: String = "",
     val passwordVisible: Boolean = false,
-    val rememberSession: Boolean = true,
     val acceptsTerms: Boolean = false,
     val activeSession: Session? = null,
     val activeUserName: String? = null,
+    val deletingAccount: Boolean = false,
     val banner: StatusBanner? = null
 )
 
@@ -37,7 +43,9 @@ data class AuthUiState(
 class AuthViewModel(
     private val authService: AuthService,
     private val userRepository: UserRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val accountDeletionService: AccountDeletionService,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -68,10 +76,6 @@ class AuthViewModel(
 
     fun togglePasswordVisibility() {
         _uiState.update { it.copy(passwordVisible = !it.passwordVisible) }
-    }
-
-    fun onRememberSessionChange(remember: Boolean) {
-        _uiState.update { it.copy(rememberSession = remember) }
     }
 
     fun onTermsAcceptanceChange(accepted: Boolean) {
@@ -187,7 +191,30 @@ class AuthViewModel(
         }
     }
 
+    fun deleteAccount(confirmed: Boolean) {
+        val state = _uiState.value
+        if (state.deletingAccount || state.activeSession == null) return
+        _uiState.value = state.copy(deletingAccount = true, banner = null)
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                accountDeletionService.deleteAccount(confirmed)
+                _uiState.value = AuthUiState(
+                    banner = StatusBanner("Cuenta eliminada correctamente.", BannerKind.SUCCESS)
+                )
+            } catch (cancelled: AccountDeletionCancelledException) {
+                _uiState.value = state.copy(
+                    banner = StatusBanner(requireNotNull(cancelled.message), BannerKind.INFO)
+                )
+            } catch (failure: RuntimeException) {
+                _uiState.value = state.copy(
+                    banner = StatusBanner(failure.message ?: "No se pudo eliminar la cuenta.", BannerKind.ERROR)
+                )
+            }
+        }
+    }
+
     fun logout() {
+        if (_uiState.value.deletingAccount) return
         try {
             authService.logout()
             _uiState.update {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +51,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.theme.WiseIcons
+import es.uji.wise.maps.ui.SaveSummary
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val AuthTeal = Color(0xFF00685F)
 private val AuthInk = Color(0xFF0B1C30)
@@ -65,63 +72,54 @@ fun AuthScreen(
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
-    onRememberSessionChange: (Boolean) -> Unit,
+    lastSave: SaveSummary?,
     onTermsAcceptanceChange: (Boolean) -> Unit,
     onRequestPasswordRecovery: () -> Unit,
     onSubmit: () -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: (Boolean) -> Unit,
     onGoToMap: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
     preferencesContent: @Composable (String) -> Unit = {}
 ) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(uiState.banner) {
+        if (uiState.banner != null) scroll.scrollTo(0)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AuthCanvas)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFD0D0D0)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("img", color = Color(0xFF555555), style = MaterialTheme.typography.bodyMedium)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Wise", style = MaterialTheme.typography.headlineSmall, color = AuthInk, fontWeight = FontWeight.Bold)
-                Surface(color = Color(0xFFDAE2FD), shape = CircleShape) {
-                    Text("v2.4", color = AuthMuted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
-                }
-            }
-            Text(
-                "Tu gestor inteligente de rutas, vehículos y lugares de interés.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AuthMuted,
-                modifier = Modifier.padding(horizontal = 18.dp)
-            )
-        }
-
         val session = uiState.activeSession
         if (session != null && session.autenticado) {
             uiState.banner?.let { StatusBannerCard(banner = it, onDismiss = onDismissBanner) }
             ActiveSessionCard(
                 userName = uiState.activeUserName,
                 email = session.email,
+                lastSave = lastSave,
                 onGoToMap = onGoToMap,
                 onLogout = onLogout
             )
             preferencesContent(session.email)
+            AccountDeletionSection(
+                email = session.email,
+                deleting = uiState.deletingAccount,
+                onDecision = onDeleteAccount
+            )
         } else {
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(WiseIcons.MapPin, contentDescription = null, tint = AuthTeal, modifier = Modifier.size(32.dp))
+                Text("Wise Maps", style = MaterialTheme.typography.headlineSmall, color = AuthInk, fontWeight = FontWeight.Bold)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().clip(CircleShape).background(AuthTab).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -229,22 +227,11 @@ fun AuthScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AuthCheckbox(checked = uiState.rememberSession, onCheckedChange = onRememberSessionChange)
-                                Text("Recordar sesión", style = MaterialTheme.typography.bodySmall, color = AuthMuted)
-                            }
-                            Surface(color = Color(0xFFDDF8F3), shape = CircleShape) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(Modifier.size(7.dp).clip(CircleShape).background(AuthTeal))
-                                    Text("GPS activo", style = MaterialTheme.typography.labelSmall, color = AuthTeal)
-                                }
-                            }
+                            Icon(WiseIcons.Lock, null, Modifier.size(18.dp), tint = AuthTeal)
+                            Text("La sesión seguirá abierta en este dispositivo hasta que la cierres en Cuenta.",
+                                style = MaterialTheme.typography.bodySmall, color = AuthMuted)
                         }
                     }
 
@@ -410,7 +397,7 @@ private fun PasswordStrength(password: String) {
 }
 
 @Composable
-private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () -> Unit, onLogout: () -> Unit) {
+private fun ActiveSessionCard(userName: String?, email: String, lastSave: SaveSummary?, onGoToMap: () -> Unit, onLogout: () -> Unit) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -426,12 +413,47 @@ private fun ActiveSessionCard(userName: String?, email: String, onGoToMap: () ->
                     Text(email, style = MaterialTheme.typography.bodyMedium, color = AuthMuted)
                 }
             }
+            LocalSavePanel(lastSave)
             Button(onClick = onGoToMap, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = AuthTeal)) {
                 Text("Explorar mapa y guardar lugares")
             }
             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-                Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
+                Icon(WiseIcons.Logout, contentDescription = null, tint = AuthTeal)
+                Spacer(Modifier.width(8.dp))
+                Text("Cerrar sesión", color = AuthTeal)
             }
+        }
+    }
+}
+
+@Composable
+private fun LocalSavePanel(lastSave: SaveSummary?) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(AuthTint).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(if (lastSave == null) WiseIcons.Info else WiseIcons.Check, null, Modifier.size(20.dp), tint = AuthTeal)
+            Text("Guardado automático", style = MaterialTheme.typography.titleSmall, color = AuthTeal)
+        }
+        if (lastSave == null) {
+            Text("Al salir, Wise Maps guardará tus datos y preferencias en este dispositivo.",
+                style = MaterialTheme.typography.bodyMedium, color = AuthInk)
+        } else {
+            val date = Instant.ofEpochMilli(lastSave.timestamp).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale.forLanguageTag("es-ES")))
+            Text("Última copia local · $date", style = MaterialTheme.typography.bodySmall, color = AuthMuted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((label, count) in listOf("Lugares" to lastSave.places, "Vehículos" to lastSave.vehicles, "Rutas" to lastSave.routes)) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(count.toString(), style = MaterialTheme.typography.titleLarge, color = AuthInk, fontWeight = FontWeight.Bold)
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = AuthMuted)
+                    }
+                }
+            }
+            Text("Tus datos y preferencias están disponibles sin conexión.",
+                style = MaterialTheme.typography.bodySmall, color = AuthMuted)
         }
     }
 }
