@@ -34,6 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.uji.wise.maps.ui.auth.AuthScreen
 import es.uji.wise.maps.ui.auth.AuthViewModel
+import es.uji.wise.maps.ui.components.BannerKind
+import es.uji.wise.maps.ui.components.StatusBanner
+import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.map.MapScreen
 import es.uji.wise.maps.ui.places.PlacesScreen
 import es.uji.wise.maps.ui.places.PlacesViewModel
@@ -72,12 +75,14 @@ fun WiseMapsApp(
     val placesState by placesViewModel.uiState.collectAsStateWithLifecycle()
     val vehiclesState by vehiclesViewModel.uiState.collectAsStateWithLifecycle()
     val routeState by routeViewModel.uiState.collectAsStateWithLifecycle()
+    val recoveryMessage by appContainer.recoveryMessage.collectAsStateWithLifecycle()
 
     val isAuthenticated = authState.activeSession?.autenticado == true
     val presentation by appContainer.presentation.collectAsStateWithLifecycle()
     val currentDestination = presentation.destination
 
     LaunchedEffect(authState.activeSession?.email, isAuthenticated) {
+        appContainer.onSessionActiveChanged()
         appContainer.restoreAppState()
         placesViewModel.onSessionChanged(isAuthenticated)
         vehiclesViewModel.onSessionChanged(isAuthenticated)
@@ -204,7 +209,17 @@ fun WiseMapsApp(
             .padding(innerPadding)
         val visibleDestination = if (isAuthenticated) currentDestination else WiseDestination.ACCOUNT
 
-        when (visibleDestination) {
+        Column(modifier = screenModifier) {
+            recoveryMessage?.let { message ->
+                StatusBannerCard(
+                    banner = StatusBanner(message = message, kind = BannerKind.INFO),
+                    onDismiss = appContainer::dismissRecoveryMessage,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            val contentModifier = Modifier.weight(1f)
+
+            when (visibleDestination) {
             WiseDestination.ACCOUNT -> AuthScreen(
                 uiState = authState,
                 onSelectMode = authViewModel::selectMode,
@@ -224,7 +239,7 @@ fun WiseMapsApp(
                 onDeleteAccount = authViewModel::deleteAccount,
                 onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
                 onDismissBanner = authViewModel::dismissBanner,
-                modifier = screenModifier,
+                modifier = contentModifier,
                 preferencesContent = { email ->
                     val preferencesViewModel: RoutePreferencesViewModel = viewModel(
                         key = "route-preferences-$email",
@@ -245,7 +260,7 @@ fun WiseMapsApp(
                 onLongitudeChange = placesViewModel::onLongitudeChange,
                 onAddPlace = placesViewModel::addPlace,
                 onDismissBanner = placesViewModel::dismissBanner,
-                modifier = screenModifier
+                modifier = contentModifier
             )
 
             WiseDestination.ROUTES -> RouteScreen(
@@ -267,7 +282,7 @@ fun WiseMapsApp(
                 onGoToPlaces = { appContainer.selectDestination(WiseDestination.PLACES) },
                 onGoToVehicles = { appContainer.selectDestination(WiseDestination.VEHICLES) },
                 onDismissBanner = routeViewModel::dismissBanner,
-                modifier = screenModifier
+                modifier = contentModifier
             )
 
             WiseDestination.PLACES -> PlacesScreen(
@@ -285,7 +300,7 @@ fun WiseMapsApp(
                 onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
                 onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                 onDismissBanner = placesViewModel::dismissBanner,
-                modifier = screenModifier
+                modifier = contentModifier
             )
 
             WiseDestination.VEHICLES -> VehiclesScreen(
@@ -306,8 +321,9 @@ fun WiseMapsApp(
                 onDismissBanner = vehiclesViewModel::dismissBanner,
                 onDeleteVehicle = vehiclesViewModel::deleteVehicle,
                 onToggleFavorite = vehiclesViewModel::toggleFavorite,
-                modifier = screenModifier
+                modifier = contentModifier
             )
+            }
         }
     }
 }
