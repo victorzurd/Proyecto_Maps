@@ -4,6 +4,7 @@ import es.uji.wise.maps.model.DuplicateRouteException
 import es.uji.wise.maps.model.DuplicateVehicleException
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.User
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.normalizedPlaceName
@@ -55,6 +56,11 @@ class InMemoryPlaceRepository(
 
         places.removeAt(index)
         return true
+    }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
+        TODO("HU-20 RED phase")
     }
 }
 
@@ -133,6 +139,11 @@ class InMemoryVehicleRepository(
         }
         return true
     }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
+        TODO("HU-20 RED phase")
+    }
 }
 
 class InMemoryRouteRepository(
@@ -158,6 +169,11 @@ class InMemoryRouteRepository(
             throw DuplicateRouteException()
         }
         list.add(route)
+    }
+
+    @Synchronized
+    override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean {
+        TODO("HU-20 RED phase")
     }
 }
 
