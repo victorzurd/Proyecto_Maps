@@ -205,6 +205,11 @@ class RouteService(
         }
     }
 
+    /** HU-19: Eliminar una ruta guardada del usuario activo. */
+    fun deleteSavedRoute(key: SavedRouteKey) {
+        TODO("Not implemented yet - ATDD Red Phase")
+    }
+
     private fun resolveTransport(
         userEmail: String,
         mobility: String?,

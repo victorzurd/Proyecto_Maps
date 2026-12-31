@@ -59,7 +59,9 @@ data class RouteUiState(
     val banner: StatusBanner? = null,
     val savedRoutes: List<Route> = emptyList(),
     val selectedSavedRoute: Route? = null,
-    val savedRoutesError: String? = null
+    val savedRoutesError: String? = null,
+    val savedRoutePendingDeletion: Route? = null,
+    val savedRoutesBanner: StatusBanner? = null
 ) {
     val cars get() = vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
     val defaultVehicle get() = vehicles.firstOrNull { it.nombre.equals(defaultMobility, ignoreCase = true) }
@@ -318,6 +320,18 @@ class RouteViewModel(
     fun closeSavedRoute() {
         _uiState.update { it.copy(selectedSavedRoute = null) }
     }
+    fun requestSavedRouteDeletion(key: SavedRouteKey) {
+        TODO("Not implemented yet - ATDD Red Phase")
+    }
+
+    fun cancelSavedRouteDeletion() {
+        TODO("Not implemented yet - ATDD Red Phase")
+    }
+
+    fun confirmSavedRouteDeletion() {
+        TODO("Not implemented yet - ATDD Red Phase")
+    }
+
     fun saveCurrentRoute() {
         val currentRoute = _uiState.value.route
         try {

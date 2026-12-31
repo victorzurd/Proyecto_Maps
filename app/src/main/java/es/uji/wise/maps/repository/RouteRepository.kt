@@ -10,5 +10,6 @@ interface RouteRepository {
     fun deleteAllByUser(userEmail: String): Deletion
     fun findAllByUser(userEmail: String): List<Route>
     fun save(userEmail: String, route: Route)
+    fun deleteByKey(userEmail: String, key: SavedRouteKey): Boolean
     fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean
 }
