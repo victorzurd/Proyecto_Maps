@@ -3,8 +3,10 @@ package es.uji.wise.maps.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import es.uji.wise.maps.BuildConfig
+import es.uji.wise.maps.model.AppState
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.User
+import es.uji.wise.maps.repository.AppStateRepository
 import es.uji.wise.maps.repository.InMemoryPlaceRepository
 import es.uji.wise.maps.repository.InMemoryRoutePreferencesRepository
 import es.uji.wise.maps.repository.InMemoryRouteRepository
@@ -15,8 +17,10 @@ import es.uji.wise.maps.repository.RoutePreferencesRepository
 import es.uji.wise.maps.repository.RouteRepository
 import es.uji.wise.maps.repository.UserRepository
 import es.uji.wise.maps.repository.VehicleRepository
-import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.AccountDeletionService
+import es.uji.wise.maps.service.AppStateService
+import es.uji.wise.maps.service.AuthService
+import es.uji.wise.maps.service.StartupResult
 import es.uji.wise.maps.service.CarRouteCostStrategy
 import es.uji.wise.maps.service.CyclingCaloriesRouteCostStrategy
 import es.uji.wise.maps.service.FavoriteService
@@ -42,6 +46,8 @@ import es.uji.wise.maps.ui.places.PlacesViewModel
 import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.routes.RouteViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Contenedor de inyección de dependencias manual de Wise Maps.
@@ -90,8 +96,74 @@ class WiseAppContainer(
     electricityPriceProvider: ElectricityPriceProvider = ReeElectricityPriceAdapter(),
     energyPriceCache: EnergyPriceCache = EnergyPriceCache.instance,
     val routePreferencesRepository: RoutePreferencesRepository = InMemoryRoutePreferencesRepository(),
-    val routeRepository: RouteRepository = InMemoryRouteRepository()
+    val routeRepository: RouteRepository = InMemoryRouteRepository(),
+    appStateRepository: AppStateRepository? = null
 ) {
+    private val persistence = appStateRepository?.let { AppStateService(it, sessionManager) }
+    private val restoredUsers = mutableMapOf<String, AppPresentation>()
+    private val current = MutableStateFlow(AppPresentation())
+    val presentation = current.asStateFlow()
+
+    fun selectDestination(destination: WiseDestination) {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
+        val previous = restoredUsers[email] ?: return
+        current.value = previous.copy(destination = destination)
+        restoredUsers[email] = current.value
+    }
+
+    init {
+        restoreAppState()
+    }
+
+    // Los repositorios viven durante todo el proceso, incluso al rotar o cambiar de cuenta.
+    fun restoreAppState() {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email
+        if (email == null) {
+            current.value = AppPresentation()
+            return
+        }
+        restoredUsers[email]?.let {
+            current.value = it
+            return
+        }
+
+        val initial = snapshot(email)
+        val result = persistence?.start(initialState = initial)
+        val state = (result as? StartupResult.Restored)?.state ?: initial
+        if (state != initial) {
+            // Una copia vacía también sustituye los lugares de demostración.
+            initial.lugares.forEach { placeRepository.deleteByName(email, it.nombre) }
+            state.lugares.forEach { placeRepository.save(email, it) }
+            state.vehiculos.forEach { vehicleRepository.save(email, it) }
+            state.rutasGuardadas.forEach { routeRepository.save(email, it) }
+            state.movilidadDefecto?.let { vehicleRepository.saveDefaultMobility(email, it) }
+            state.tipoRutaDefecto?.let { routePreferencesRepository.saveDefaultRouteType(email, it) }
+        }
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
+    }
+
+    fun saveAppState() {
+        val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email ?: return
+        val service = persistence ?: return
+        val previous = restoredUsers[email] ?: return
+        val state = snapshot(email).copy(
+            lastScreen = previous.destination.name,
+            savedAtMillis = System.currentTimeMillis()
+        )
+        service.closeNormally(state)
+        current.value = state.presentation()
+        restoredUsers[email] = current.value
+    }
+
+    private fun snapshot(email: String) = AppState(
+        lugares = placeRepository.findAllByUser(email),
+        vehiculos = vehicleRepository.findAllByUser(email),
+        rutasGuardadas = routeRepository.findAllByUser(email),
+        tipoRutaDefecto = routePreferencesRepository.findDefaultRouteType(email),
+        movilidadDefecto = vehicleRepository.findDefaultMobility(email)
+    )
+
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val accountDeletionService = AccountDeletionService(
         userRepository, placeRepository, vehicleRepository, routeRepository,
