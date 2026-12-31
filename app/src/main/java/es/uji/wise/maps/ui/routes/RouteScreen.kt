@@ -82,6 +82,10 @@ fun RouteScreen(
     onRefreshSavedRoutes: () -> Unit,
     onSelectSavedRoute: (SavedRouteKey) -> Unit,
     onCloseSavedRoute: () -> Unit,
+    onRequestSavedRouteDeletion: (SavedRouteKey) -> Unit,
+    onConfirmSavedRouteDeletion: () -> Unit,
+    onCancelSavedRouteDeletion: () -> Unit,
+    onDismissSavedRoutesBanner: () -> Unit,
     onGoToPlaces: () -> Unit,
     onGoToVehicles: () -> Unit,
     onDismissBanner: () -> Unit,
@@ -95,6 +99,10 @@ fun RouteScreen(
             onSelect = onSelectSavedRoute,
             onToggleFavorite = onToggleSavedRouteFavorite,
             onCloseDetail = onCloseSavedRoute,
+            onRequestDelete = onRequestSavedRouteDeletion,
+            onConfirmDelete = onConfirmSavedRouteDeletion,
+            onCancelDelete = onCancelSavedRouteDeletion,
+            onDismissBanner = onDismissSavedRoutesBanner,
             onBackToPlanner = {
                 onCloseSavedRoute()
                 showSavedRoutes = false

@@ -185,7 +185,13 @@ class InMemoryRouteRepository(
 
     @Synchronized
     override fun deleteByKey(userEmail: String, key: SavedRouteKey): Boolean {
-        TODO("Not implemented yet - ATDD Red Phase")
+        val routes = routesByUser[userEmail] ?: return false
+        val normalizedKey = key.normalized()
+        val index = routes.indexOfFirst { it.savedKey() == normalizedKey }
+        if (index == -1) return false
+
+        routes.removeAt(index)
+        return true
     }
 
     @Synchronized

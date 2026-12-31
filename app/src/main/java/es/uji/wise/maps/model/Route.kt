@@ -12,7 +12,15 @@ data class SavedRouteKey(
     val movilidad: String,
     val criterio: String,
     val vehiculo: String
-)
+) {
+    fun normalized(): SavedRouteKey = SavedRouteKey(
+        origen = origen.trim().lowercase(Locale.ROOT),
+        destino = destino.trim().lowercase(Locale.ROOT),
+        movilidad = movilidad.trim().lowercase(Locale.ROOT),
+        criterio = criterio.trim().lowercase(Locale.ROOT),
+        vehiculo = vehiculo.trim().lowercase(Locale.ROOT)
+    )
+}
 
 /** Route data returned by HU-13 and persisted as an independent snapshot in HU-17. */
 data class Route(
@@ -30,12 +38,12 @@ data class Route(
     val ordenAlta: Int = 0
 ) {
     fun savedKey(): SavedRouteKey = SavedRouteKey(
-        origen = origen.trim().lowercase(Locale.ROOT),
-        destino = destino.trim().lowercase(Locale.ROOT),
-        movilidad = movilidad.trim().lowercase(Locale.ROOT),
-        criterio = criterio.trim().lowercase(Locale.ROOT),
-        vehiculo = vehiculo?.trim()?.lowercase(Locale.ROOT).orEmpty()
-    )
+        origen = origen,
+        destino = destino,
+        movilidad = movilidad,
+        criterio = criterio,
+        vehiculo = vehiculo.orEmpty()
+    ).normalized()
 }
 
 enum class MobilityMode(val valor: String) {

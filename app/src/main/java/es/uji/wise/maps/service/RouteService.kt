@@ -19,6 +19,7 @@ import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.SameRoutePlaceException
 import es.uji.wise.maps.model.SavedRouteKey
+import es.uji.wise.maps.model.SavedRouteNotFoundException
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
@@ -205,9 +206,14 @@ class RouteService(
         }
     }
 
-    /** HU-19: Eliminar una ruta guardada del usuario activo. */
+    /** HU-19: Elimina únicamente la ruta histórica identificada por su clave completa. */
     fun deleteSavedRoute(key: SavedRouteKey) {
-        TODO("Not implemented yet - ATDD Red Phase")
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
+
+        if (!routeRepository.deleteByKey(session.email, key.normalized())) {
+            throw SavedRouteNotFoundException()
+        }
     }
 
     private fun resolveTransport(

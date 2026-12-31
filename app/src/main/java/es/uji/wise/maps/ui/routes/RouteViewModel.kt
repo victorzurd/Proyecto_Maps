@@ -22,6 +22,8 @@ import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.SameRoutePlaceException
 import es.uji.wise.maps.model.SavedRouteKey
+import es.uji.wise.maps.model.SavedRouteNotFoundException
+import es.uji.wise.maps.model.Session
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
@@ -98,9 +100,11 @@ class RouteViewModel(
     private val _uiState = MutableStateFlow(RouteUiState())
     val uiState: StateFlow<RouteUiState> = _uiState.asStateFlow()
     private var calculationJob: Job? = null
+    private var deletionSession: Session? = null
 
     fun onSessionChanged(isAuthenticated: Boolean) {
         calculationJob?.cancel()
+        deletionSession = null
         if (!isAuthenticated) {
             _uiState.value = RouteUiState()
             return
@@ -291,6 +295,9 @@ class RouteViewModel(
                 state.copy(
                     savedRoutes = routes,
                     selectedSavedRoute = routes.firstOrNull { it.savedKey() == selectedKey },
+                    isRouteSaved = state.route?.savedKey()?.let { key ->
+                        routes.any { it.savedKey() == key }
+                    } ?: false,
                     savedRoutesError = null
                 )
             }
@@ -318,18 +325,75 @@ class RouteViewModel(
     }
 
     fun closeSavedRoute() {
+        cancelSavedRouteDeletion()
         _uiState.update { it.copy(selectedSavedRoute = null) }
     }
+
     fun requestSavedRouteDeletion(key: SavedRouteKey) {
-        TODO("Not implemented yet - ATDD Red Phase")
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) {
+            cancelSavedRouteDeletion()
+            showSavedRoutesError(UnauthorizedActionException().message.orEmpty())
+            return
+        }
+
+        val route = _uiState.value.savedRoutes.firstOrNull { it.savedKey() == key.normalized() }
+        if (route == null) {
+            cancelSavedRouteDeletion()
+            showSavedRoutesError(SavedRouteNotFoundException().message.orEmpty())
+            return
+        }
+
+        deletionSession = session
+        _uiState.update { it.copy(savedRoutePendingDeletion = route, savedRoutesBanner = null) }
     }
 
     fun cancelSavedRouteDeletion() {
-        TODO("Not implemented yet - ATDD Red Phase")
+        deletionSession = null
+        _uiState.update { it.copy(savedRoutePendingDeletion = null) }
     }
 
     fun confirmSavedRouteDeletion() {
-        TODO("Not implemented yet - ATDD Red Phase")
+        val route = _uiState.value.savedRoutePendingDeletion ?: return
+        val ownerSession = deletionSession
+        cancelSavedRouteDeletion()
+
+        // Una confirmación pendiente no puede actuar sobre una sesión distinta.
+        if (ownerSession?.autenticado != true || sessionManager.sesionActiva !== ownerSession) {
+            onSessionChanged(sessionManager.sesionActiva?.autenticado == true)
+            showSavedRoutesError(UnauthorizedActionException().message.orEmpty())
+            return
+        }
+
+        val key = route.savedKey()
+        try {
+            routeService.deleteSavedRoute(key)
+            refreshSavedRoutes()
+            _uiState.update { state ->
+                val deletedCurrentRoute = state.route?.savedKey() == key
+                state.copy(
+                    isRouteSaved = state.isRouteSaved && !deletedCurrentRoute,
+                    banner = state.banner.takeUnless { deletedCurrentRoute },
+                    savedRoutesBanner = StatusBanner("Ruta eliminada correctamente.", BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: SavedRouteNotFoundException) {
+            refreshSavedRoutes()
+            showSavedRoutesError(ex.message.orEmpty())
+        } catch (ex: UnauthorizedActionException) {
+            refreshSavedRoutes()
+            showSavedRoutesError(ex.message.orEmpty())
+        } catch (ex: RuntimeException) {
+            showSavedRoutesError("No se pudo eliminar la ruta guardada.")
+        }
+    }
+
+    fun dismissSavedRoutesBanner() {
+        _uiState.update { it.copy(savedRoutesBanner = null) }
+    }
+
+    private fun showSavedRoutesError(message: String) {
+        _uiState.update { it.copy(savedRoutesBanner = StatusBanner(message, BannerKind.ERROR)) }
     }
 
     fun saveCurrentRoute() {

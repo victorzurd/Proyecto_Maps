@@ -147,9 +147,10 @@ class CrashSafeRouteRepository(
         }
     }
 
-    override fun deleteByKey(userEmail: String, key: SavedRouteKey): Boolean {
-        TODO("Not implemented yet - ATDD Red Phase")
-    }
+    override fun deleteByKey(userEmail: String, key: SavedRouteKey): Boolean =
+        recovery.recordMutation(userEmail, "route:deleteByKey") {
+            delegate.deleteByKey(userEmail, key)
+        }
 
     override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean =
         recovery.recordMutation(userEmail, "route:updateFavorite") {
