@@ -15,7 +15,8 @@ class FavoriteFirstOrderStrategy<T>(
     private val isFavorite: (T) -> Boolean,
     private val registrationOrder: (T) -> Int
 ) : OrderStrategy<T> {
-    override fun sort(items: List<T>): List<T> {
-        TODO("HU-20 RED phase")
-    }
+    override fun sort(items: List<T>): List<T> =
+        items.sortedWith(
+            compareByDescending(isFavorite).thenBy(registrationOrder)
+        )
 }

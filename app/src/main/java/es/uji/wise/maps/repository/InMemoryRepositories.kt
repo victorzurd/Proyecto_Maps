@@ -60,7 +60,13 @@ class InMemoryPlaceRepository(
 
     @Synchronized
     override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
-        TODO("HU-20 RED phase")
+        val places = placesByUser[userEmail] ?: return false
+        val normalizedName = nombre.normalizedPlaceName()
+        val index = places.indexOfFirst { it.nombre.normalizedPlaceName() == normalizedName }
+        if (index == -1) return false
+
+        places[index] = places[index].copy(favorito = favorito)
+        return true
     }
 }
 
@@ -142,7 +148,13 @@ class InMemoryVehicleRepository(
 
     @Synchronized
     override fun updateFavorite(userEmail: String, nombre: String, favorito: Boolean): Boolean {
-        TODO("HU-20 RED phase")
+        val vehicles = vehiclesByUser[userEmail] ?: return false
+        val normalizedTarget = nombre.normalizedVehicleName()
+        val index = vehicles.indexOfFirst { it.nombre.normalizedVehicleName() == normalizedTarget }
+        if (index == -1) return false
+
+        vehicles[index] = vehicles[index].copy(favorito = favorito)
+        return true
     }
 }
 
@@ -173,7 +185,12 @@ class InMemoryRouteRepository(
 
     @Synchronized
     override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean {
-        TODO("HU-20 RED phase")
+        val routes = routesByUser[userEmail] ?: return false
+        val index = routes.indexOfFirst { it.savedKey() == key }
+        if (index == -1) return false
+
+        routes[index] = routes[index].copy(favorito = favorito)
+        return true
     }
 }
 

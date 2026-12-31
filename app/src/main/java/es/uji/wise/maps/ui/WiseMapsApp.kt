@@ -257,6 +257,7 @@ fun WiseMapsApp(
                 onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
                 onCalculateRoute = routeViewModel::calculateRoute,
                 onSaveRoute = routeViewModel::saveCurrentRoute,
+                onToggleSavedRouteFavorite = routeViewModel::toggleSavedRouteFavorite,
                 onGoToPlaces = { currentDestination = WiseDestination.PLACES },
                 onGoToVehicles = { currentDestination = WiseDestination.VEHICLES },
                 onDismissBanner = routeViewModel::dismissBanner,
@@ -271,6 +272,7 @@ fun WiseMapsApp(
                     placesViewModel.focusPlace(place)
                     currentDestination = WiseDestination.MAP
                 },
+                onToggleFavorite = placesViewModel::toggleFavorite,
                 onRequestDelete = placesViewModel::requestPlaceDeletion,
                 onConfirmDelete = placesViewModel::confirmPlaceDeletion,
                 onCancelDelete = placesViewModel::cancelPlaceDeletion,
@@ -297,6 +299,7 @@ fun WiseMapsApp(
                 onGoToAccount = { currentDestination = WiseDestination.ACCOUNT },
                 onDismissBanner = vehiclesViewModel::dismissBanner,
                 onDeleteVehicle = vehiclesViewModel::deleteVehicle,
+                onToggleFavorite = vehiclesViewModel::toggleFavorite,
                 modifier = screenModifier
             )
         }

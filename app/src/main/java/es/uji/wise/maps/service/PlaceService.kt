@@ -1,6 +1,8 @@
 package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DuplicatePlaceException
+import es.uji.wise.maps.model.ElementNotFoundException
+import es.uji.wise.maps.model.FavoriteSyncException
 import es.uji.wise.maps.model.GeocodingUnavailableException
 import es.uji.wise.maps.model.InvalidCoordinatesException
 import es.uji.wise.maps.model.PlaceNotFoundException
@@ -63,15 +65,37 @@ class PlaceService(
         )
     }
 
+    private val placeOrder = FavoriteFirstOrderStrategy<PlaceOfInterest>({ it.favorito }, { it.ordenAlta })
+
     /**
      * HU-07: Consulta de la lista de lugares de inter├®s
      */
     fun getPlaces(): List<PlaceOfInterest> {
-        return placeRepository.findAllByUser(authenticatedEmail())
-            .sortedWith(
-                compareByDescending<PlaceOfInterest> { it.favorito }
-                    .thenBy { it.ordenAlta }
-            )
+        return placeOrder.sort(placeRepository.findAllByUser(authenticatedEmail()))
+    }
+
+    /**
+     * HU-20: Alternar estado favorito de un lugar de interés y devolver la lista ordenada.
+     */
+    fun toggleFavorite(nombre: String): List<PlaceOfInterest> {
+        val userEmail = authenticatedEmail()
+        val normalizedName = nombre.normalizedPlaceName()
+        if (normalizedName.isEmpty()) throw ElementNotFoundException()
+        return try {
+            val existing = placeRepository.findAllByUser(userEmail)
+                .firstOrNull { it.nombre.normalizedPlaceName() == normalizedName }
+                ?: throw ElementNotFoundException()
+            if (!placeRepository.updateFavorite(userEmail, existing.nombre, !existing.favorito)) {
+                throw ElementNotFoundException()
+            }
+            placeOrder.sort(placeRepository.findAllByUser(userEmail))
+        } catch (ex: ElementNotFoundException) {
+            throw ex
+        } catch (ex: UnauthorizedActionException) {
+            throw ex
+        } catch (ex: RuntimeException) {
+            throw FavoriteSyncException(cause = ex)
+        }
     }
 
     fun deletePlace(nombre: String) {

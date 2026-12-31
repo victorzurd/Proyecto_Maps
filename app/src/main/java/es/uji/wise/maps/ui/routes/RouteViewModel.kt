@@ -21,6 +21,7 @@ import es.uji.wise.maps.model.RouteSummary
 import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.SameRoutePlaceException
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
@@ -55,7 +56,8 @@ data class RouteUiState(
     val route: Route? = null,
     val isRouteSaved: Boolean = false,
     val isCalculating: Boolean = false,
-    val banner: StatusBanner? = null
+    val banner: StatusBanner? = null,
+    val savedRoutes: List<Route> = emptyList()
 ) {
     val cars get() = vehicles.filter { MobilityMode.fromString(it.tipo) == MobilityMode.COCHE }
     val defaultVehicle get() = vehicles.firstOrNull { it.nombre.equals(defaultMobility, ignoreCase = true) }
@@ -102,6 +104,12 @@ class RouteViewModel(
 
         _uiState.value = RouteUiState()
         refreshPreferences(applyToSelection = true)
+        refreshSavedRoutes()
+    }
+
+    fun refreshSavedRoutes() {
+        val routes = runCatching { routeService.getSavedRoutes() }.getOrDefault(emptyList())
+        _uiState.update { it.copy(savedRoutes = routes) }
     }
 
     fun refreshPreferences(applyToSelection: Boolean = false) {
@@ -290,6 +298,7 @@ class RouteViewModel(
                     )
                 )
             }
+            refreshSavedRoutes()
         } catch (ex: DuplicateRouteException) {
             _uiState.update {
                 it.copy(
@@ -300,6 +309,7 @@ class RouteViewModel(
                     )
                 )
             }
+            refreshSavedRoutes()
         } catch (ex: RouteNotCalculatedException) {
             _uiState.update {
                 it.copy(
@@ -323,6 +333,38 @@ class RouteViewModel(
                 it.copy(
                     banner = StatusBanner(
                         message = ex.message ?: "No se pudo guardar la ruta.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        }
+    }
+
+    fun toggleSavedRouteFavorite(key: SavedRouteKey) {
+        try {
+            val updatedList = routeService.toggleFavoriteRoute(key)
+            val updatedRoute = updatedList.firstOrNull { it.savedKey() == key }
+            val message = if (updatedRoute?.favorito == true) {
+                "Ruta añadida a favoritos."
+            } else {
+                "Ruta quitada de favoritos."
+            }
+            _uiState.update { state ->
+                state.copy(
+                    savedRoutes = updatedList,
+                    route = if (state.route?.savedKey() == key && updatedRoute != null) {
+                        updatedRoute
+                    } else {
+                        state.route
+                    },
+                    banner = StatusBanner(message = message, kind = BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo actualizar el favorito de la ruta.",
                         kind = BannerKind.ERROR
                     )
                 )

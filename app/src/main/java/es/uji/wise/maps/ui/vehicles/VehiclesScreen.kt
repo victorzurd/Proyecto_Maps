@@ -26,6 +26,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,6 +44,7 @@ import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.ui.components.StatusBannerCard
 import es.uji.wise.maps.ui.theme.WiseIcons
 import es.uji.wise.maps.ui.theme.WiseOnOrangeContainer
+import es.uji.wise.maps.ui.theme.WiseOrange
 import es.uji.wise.maps.ui.theme.WiseOrangeContainer
 import es.uji.wise.maps.ui.theme.WisePlum
 import es.uji.wise.maps.ui.theme.WiseTeal
@@ -66,6 +68,7 @@ fun VehiclesScreen(
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
     onDeleteVehicle: ((Vehicle) -> Unit)? = null,
+    onToggleFavorite: (Vehicle) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -218,6 +221,7 @@ fun VehiclesScreen(
                             vehicle = v,
                             isDefault = isDefault,
                             onSetDefault = { onSelectDefaultMobility(v.nombre) },
+                            onToggleFavorite = { onToggleFavorite(v) },
                             onEdit = { onStartEditing(v) },
                             onDelete = onDeleteVehicle?.let { callback -> { callback(v) } }
                         )
@@ -299,6 +303,7 @@ private fun VehicleCard(
     vehicle: Vehicle,
     isDefault: Boolean,
     onSetDefault: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
@@ -376,6 +381,13 @@ private fun VehicleCard(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (vehicle.favorito) WiseIcons.StarFilled else WiseIcons.StarOutline,
+                        contentDescription = if (vehicle.favorito) "Quitar de favoritos" else "Marcar como favorito",
+                        tint = if (vehicle.favorito) WiseOrange else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (!isDefault) {
                     TextButton(onClick = onSetDefault) { Text("Por defecto") }
                 }
