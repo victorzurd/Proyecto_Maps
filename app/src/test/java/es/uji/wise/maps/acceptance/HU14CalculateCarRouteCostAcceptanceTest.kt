@@ -186,8 +186,8 @@ class HU14CalculateCarRouteCostAcceptanceTest {
             val gasolineCar = Vehicle("Gasolina", "coche", "gasolina", consumoMedio = 6.0)
             val electricCar = Vehicle("Eléctrico", "coche", "electricidad", consumoMedio = 15.0)
 
-            val gasolineCost = service.calculateCarRouteCost(RouteSummary(100.0, gasolineCar))
-            val electricCost = service.calculateCarRouteCost(RouteSummary(100.0, electricCar))
+            val gasolineCost = service.calculateCarRouteCost(RouteSummary(distanciaKm = 100.0, vehiculo = gasolineCar))
+            val electricCost = service.calculateCarRouteCost(RouteSummary(distanciaKm = 100.0, vehiculo = electricCar))
 
             assertTrue(gasolineCost.valor > 0.0)
             assertEquals(CostUnit.EUROS, gasolineCost.unidad)
