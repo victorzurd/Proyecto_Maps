@@ -18,6 +18,16 @@ class AndroidAppStateRepository(private val preferences: SharedPreferences) : Ap
     }
 
     override fun save(userEmail: String, state: AppState) {
-        preferences.edit().putString(userEmail, gson.toJson(state)).apply()
+        preferences.edit().putString(userEmail, gson.toJson(state)).commit()
+    }
+
+    override fun delete(userEmail: String): Deletion {
+        val previous = preferences.getString(userEmail, null)
+        preferences.edit().remove(userEmail).commit()
+        return Deletion {
+            val editor = preferences.edit()
+            if (previous != null) editor.putString(userEmail, previous) else editor.remove(userEmail)
+            editor.commit()
+        }
     }
 }

@@ -197,7 +197,8 @@ class InMemoryRouteRepository(
     @Synchronized
     override fun updateFavorite(userEmail: String, key: SavedRouteKey, favorito: Boolean): Boolean {
         val routes = routesByUser[userEmail] ?: return false
-        val index = routes.indexOfFirst { it.savedKey() == key }
+        val normalized = key.normalized()
+        val index = routes.indexOfFirst { it.savedKey() == normalized }
         if (index == -1) return false
 
         routes[index] = routes[index].copy(favorito = favorito)

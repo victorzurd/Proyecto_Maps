@@ -4,6 +4,7 @@ import com.google.gson.JsonParseException
 import com.google.gson.annotations.SerializedName
 import es.uji.wise.maps.model.EnergyPriceUnavailableException
 import es.uji.wise.maps.model.FuelType
+import es.uji.wise.maps.service.NetworkClientSingleton
 import okhttp3.Call
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -27,7 +28,7 @@ private data class EstacionesTerrestresResponse(
 class DatosGobFuelPriceAdapter internal constructor(
     private val callFactory: Call.Factory?
 ) : FuelPriceProvider {
-    constructor() : this(null)
+    constructor() : this(NetworkClientSingleton.callFactory)
 
     private val api: DatosGobCarburantesApi by lazy {
         val builder = Retrofit.Builder()
@@ -63,7 +64,7 @@ class DatosGobFuelPriceAdapter internal constructor(
                 ?.takeIf { it.isNotEmpty() }
                 ?.replace(',', '.')
                 ?.toDoubleOrNull()
-                ?.takeIf { it > 0.0 }
+                ?.takeIf { it.isFinite() && it > 0.0 }
         }
 
         if (precios.isEmpty()) {

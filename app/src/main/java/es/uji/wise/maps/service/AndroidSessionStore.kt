@@ -22,7 +22,7 @@ class AndroidSessionStore(context: Context) : AccountSessionStore {
             } else {
                 remove(KEY_EMAIL)
             }
-        }.apply()
+        }.commit()
     }
 
     val demoAccountDeleted: Boolean
@@ -36,7 +36,7 @@ class AndroidSessionStore(context: Context) : AccountSessionStore {
         }
         // commit puede cambiar la copia en memoria incluso si falla la escritura a disco.
         if (!editor.commit()) {
-            preferences.edit().putString(KEY_EMAIL, email).putBoolean(KEY_DEMO_DELETED, previous).apply()
+            preferences.edit().putString(KEY_EMAIL, email).putBoolean(KEY_DEMO_DELETED, previous).commit()
             error("No se pudo borrar la sesión")
         }
     }

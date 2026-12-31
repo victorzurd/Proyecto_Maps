@@ -9,8 +9,9 @@ internal object NetworkClientSingleton {
     val callFactory: Call.Factory by lazy {
         OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(35, TimeUnit.SECONDS)
+            .callTimeout(50, TimeUnit.SECONDS)
             .build()
     }
 }

@@ -2,6 +2,7 @@ package es.uji.wise.maps.service.pricing
 
 import com.google.gson.JsonParseException
 import es.uji.wise.maps.model.EnergyPriceUnavailableException
+import es.uji.wise.maps.service.NetworkClientSingleton
 import okhttp3.Call
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -46,7 +47,7 @@ class ReeElectricityPriceAdapter internal constructor(
     private val callFactory: Call.Factory?,
     private val todayProvider: () -> LocalDate = { LocalDate.now(ZoneId.of("Europe/Madrid")) }
 ) : ElectricityPriceProvider {
-    constructor() : this(null)
+    constructor() : this(NetworkClientSingleton.callFactory)
 
     private val api: ReePreciosApi by lazy {
         val builder = Retrofit.Builder()

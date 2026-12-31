@@ -59,8 +59,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Contenedor de inyección de dependencias manual de Wise Maps.
- * Centraliza el cableado entre repositorios (actualmente en memoria y preparados
- * para sustituirse por Firebase Auth / Cloud Firestore), servicios de dominio y ViewModels.
+ * Centraliza el cableado entre repositorios (en memoria con respaldo local síncrono
+ * mediante SharedPreferences, Gson y CrashSafeStore), servicios de dominio y ViewModels.
  */
 class WiseAppContainer private constructor(
     rawUserRepository: UserRepository,
@@ -202,6 +202,7 @@ class WiseAppContainer private constructor(
     fun restoreAppState() {
         val email = sessionManager.sesionActiva?.takeIf { it.autenticado }?.email
         if (email == null) {
+            restoredUsers.clear()
             current.value = AppPresentation()
             return
         }
@@ -251,7 +252,7 @@ class WiseAppContainer private constructor(
     val authService: AuthService = AuthService(userRepository, sessionManager)
     val accountDeletionService = AccountDeletionService(
         userRepository, placeRepository, vehicleRepository, routeRepository,
-        routePreferencesRepository, sessionManager
+        routePreferencesRepository, sessionManager, appStateRepository = appStateRepository
     )
     val placeService: PlaceService = PlaceService(placeRepository, sessionManager, mapProvider)
     val vehicleService: VehicleService = VehicleService(vehicleRepository, sessionManager)

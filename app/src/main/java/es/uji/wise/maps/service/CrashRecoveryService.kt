@@ -63,7 +63,6 @@ class CrashRecoveryService(
         val after = captureSnapshot(userEmail)
         try {
             store.commitConfirmedState(userEmail, after)
-            store.clearIncompleteOperation(userEmail)
         } catch (ex: PersistenceCommitException) {
             applySnapshot(userEmail, before)
             throw ex

@@ -3,6 +3,7 @@ package es.uji.wise.maps.service
 import es.uji.wise.maps.model.AccountDeletionCancelledException
 import es.uji.wise.maps.model.AccountDeletionFailedException
 import es.uji.wise.maps.model.UnauthorizedActionException
+import es.uji.wise.maps.repository.AppStateRepository
 import es.uji.wise.maps.repository.Deletion
 import es.uji.wise.maps.repository.PlaceRepository
 import es.uji.wise.maps.repository.RoutePreferencesRepository
@@ -17,7 +18,8 @@ class AccountDeletionService(
     private val vehicleRepository: VehicleRepository,
     private val routeRepository: RouteRepository,
     private val routePreferencesRepository: RoutePreferencesRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val appStateRepository: AppStateRepository? = null
 ) {
     @Synchronized
     fun deleteAccount(confirmed: Boolean) {
@@ -32,6 +34,7 @@ class AccountDeletionService(
             changes += routeRepository.deleteAllByUser(email)
             changes += routePreferencesRepository.deleteDefaultRouteType(email)
             changes += userRepository.deleteByEmail(email)
+            appStateRepository?.let { changes += it.delete(email) }
             sessionManager.clearDeletedAccount(session)
         } catch (failure: Exception) {
             for (change in changes.asReversed()) {

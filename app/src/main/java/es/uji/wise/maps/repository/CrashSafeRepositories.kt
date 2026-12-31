@@ -17,9 +17,31 @@ class CrashSafeUserRepository(
 ) : UserRepository {
     override fun deleteByEmail(userEmail: String): Deletion {
         val userUndo = delegate.deleteByEmail(userEmail)
-        val stateUndo = store.deleteUserState(userEmail)
-        val previousUsers = delegate.findAll()
-        store.commitUsers(previousUsers)
+        val stateUndo = try {
+            store.deleteUserState(userEmail)
+        } catch (ex: RuntimeException) {
+            try {
+                userUndo.restore()
+            } catch (rollbackEx: RuntimeException) {
+                ex.addSuppressed(rollbackEx)
+            }
+            throw ex
+        }
+        try {
+            store.commitUsers(delegate.findAll())
+        } catch (ex: RuntimeException) {
+            try {
+                stateUndo.restore()
+            } catch (rollbackEx: RuntimeException) {
+                ex.addSuppressed(rollbackEx)
+            }
+            try {
+                userUndo.restore()
+            } catch (rollbackEx: RuntimeException) {
+                ex.addSuppressed(rollbackEx)
+            }
+            throw ex
+        }
         return Deletion {
             userUndo.restore()
             stateUndo.restore()
