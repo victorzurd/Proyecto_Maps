@@ -237,4 +237,28 @@ class VehiclesViewModel(
             }
         }
     }
+
+    fun toggleFavorite(vehicle: Vehicle) {
+        try {
+            val updatedList = vehicleService.toggleFavorite(vehicle.nombre)
+            val updatedVehicle = updatedList.firstOrNull {
+                it.nombre.equals(vehicle.nombre, ignoreCase = true)
+            }
+            val message = if (updatedVehicle?.favorito == true) {
+                "\"${vehicle.nombre}\" añadido a favoritos."
+            } else {
+                "\"${vehicle.nombre}\" quitado de favoritos."
+            }
+            _uiState.update {
+                it.copy(
+                    vehicles = updatedList,
+                    banner = StatusBanner(message = message, kind = BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(banner = StatusBanner(ex.message ?: "No se pudo actualizar el favorito.", BannerKind.ERROR))
+            }
+        }
+    }
 }

@@ -2,6 +2,8 @@ package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DestinationPlaceNotFoundException
 import es.uji.wise.maps.model.DuplicateRouteException
+import es.uji.wise.maps.model.ElementNotFoundException
+import es.uji.wise.maps.model.FavoriteSyncException
 import es.uji.wise.maps.model.InvalidMobilityException
 import es.uji.wise.maps.model.InvalidRouteCriterionException
 import es.uji.wise.maps.model.MissingMobilityException
@@ -16,6 +18,7 @@ import es.uji.wise.maps.model.RouteServiceUnavailableException
 import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.SameRoutePlaceException
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
@@ -47,6 +50,7 @@ class RouteService(
     private val routeRepository: RouteRepository = InMemoryRouteRepository()
 ) {
     private val _routeUpdates = MutableStateFlow<Route?>(null)
+    private val savedRouteOrder = FavoriteFirstOrderStrategy<Route>({ it.favorito }, { it.ordenAlta })
 
     /** Observer stream for map and presentation components that need the latest calculated route. */
     val routeUpdates: StateFlow<Route?> = _routeUpdates.asStateFlow()
@@ -166,16 +170,41 @@ class RouteService(
     }
 
     /**
-     * HU-18: Consultar exclusivamente las rutas históricas del usuario activo.
+     * HU-18 / HU-20: Consultar exclusivamente las rutas históricas del usuario activo,
+     * ordenadas con favoritas primero y orden de alta ascendente.
      * No se recalculan rutas ni costes, y se conserva la instantánea guardada.
      */
     fun getSavedRoutes(): List<Route> {
         val session = sessionManager.sesionActiva
         if (session?.autenticado != true) throw UnauthorizedActionException()
 
-        return routeRepository.findAllByUser(session.email)
-            .sortedWith(compareByDescending<Route> { it.favorito }.thenBy { it.ordenAlta })
+        return savedRouteOrder.sort(routeRepository.findAllByUser(session.email))
     }
+
+    /**
+     * HU-20: Alternar el estado favorito de una ruta guardada y devolver la lista ordenada.
+     */
+    fun toggleFavoriteRoute(key: SavedRouteKey): List<Route> {
+        val session = sessionManager.sesionActiva
+        if (session?.autenticado != true) throw UnauthorizedActionException()
+
+        return try {
+            val existing = routeRepository.findAllByUser(session.email)
+                .firstOrNull { it.savedKey() == key }
+                ?: throw ElementNotFoundException()
+            if (!routeRepository.updateFavorite(session.email, existing.savedKey(), !existing.favorito)) {
+                throw ElementNotFoundException()
+            }
+            savedRouteOrder.sort(routeRepository.findAllByUser(session.email))
+        } catch (ex: ElementNotFoundException) {
+            throw ex
+        } catch (ex: UnauthorizedActionException) {
+            throw ex
+        } catch (ex: RuntimeException) {
+            throw FavoriteSyncException(cause = ex)
+        }
+    }
+
     private fun resolveTransport(
         userEmail: String,
         mobility: String?,

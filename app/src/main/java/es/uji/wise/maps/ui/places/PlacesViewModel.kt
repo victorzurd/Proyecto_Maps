@@ -283,6 +283,40 @@ class PlacesViewModel(
         _uiState.update { it.copy(placePendingDeletion = place) }
     }
 
+    fun toggleFavorite(place: PlaceOfInterest) {
+        try {
+            val updatedList = placeService.toggleFavorite(place.nombre)
+            val updatedPlace = updatedList.firstOrNull {
+                it.nombre.equals(place.nombre, ignoreCase = true)
+            }
+            _uiState.update { state ->
+                val message = if (updatedPlace?.favorito == true) {
+                    "\"${place.nombre}\" añadido a favoritos."
+                } else {
+                    "\"${place.nombre}\" quitado de favoritos."
+                }
+                state.copy(
+                    places = updatedList,
+                    focusedPlace = if (state.focusedPlace?.nombre.equals(place.nombre, ignoreCase = true)) {
+                        updatedPlace
+                    } else {
+                        state.focusedPlace
+                    },
+                    banner = StatusBanner(message = message, kind = BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo actualizar el favorito.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        }
+    }
+
     fun cancelPlaceDeletion() {
         _uiState.update { it.copy(placePendingDeletion = null) }
     }

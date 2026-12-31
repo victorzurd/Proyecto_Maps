@@ -19,6 +19,7 @@ import es.uji.wise.maps.service.AuthService
 import es.uji.wise.maps.service.AccountDeletionService
 import es.uji.wise.maps.service.CarRouteCostStrategy
 import es.uji.wise.maps.service.CyclingCaloriesRouteCostStrategy
+import es.uji.wise.maps.service.FavoriteService
 import es.uji.wise.maps.service.MapProvider
 import es.uji.wise.maps.service.OpenRouteServiceMapProvider
 import es.uji.wise.maps.service.OpenRouteServiceRouteProvider
@@ -105,6 +106,12 @@ class WiseAppContainer(
         priceCache = energyPriceCache
     )
     val routePreferencesService = RoutePreferencesService(routePreferencesRepository, sessionManager)
+    val favoriteService = FavoriteService(
+        placeRepository = placeRepository,
+        vehicleRepository = vehicleRepository,
+        routeRepository = routeRepository,
+        sessionManager = sessionManager
+    )
     val routeService: RouteService = RouteService(
         placeRepository = placeRepository,
         vehicleRepository = vehicleRepository,

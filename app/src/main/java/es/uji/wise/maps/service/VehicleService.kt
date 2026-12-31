@@ -1,6 +1,8 @@
 package es.uji.wise.maps.service
 
 import es.uji.wise.maps.model.DuplicateVehicleException
+import es.uji.wise.maps.model.ElementNotFoundException
+import es.uji.wise.maps.model.FavoriteSyncException
 import es.uji.wise.maps.model.InvalidConsumptionException
 import es.uji.wise.maps.model.InvalidDefaultMobilityException
 import es.uji.wise.maps.model.InvalidVehicleDataException
@@ -100,6 +102,8 @@ class VehicleService(
         return updated
     }
 
+    private val vehicleOrder = FavoriteFirstOrderStrategy<Vehicle>({ it.favorito }, { it.ordenAlta })
+
     /**
      * HU-10: Consultar la lista de vehículos
      */
@@ -109,11 +113,34 @@ class VehicleService(
             throw UnauthorizedActionException("Acción no autorizada")
         }
 
-        return vehicleRepository.findAllByUser(session.email)
-            .sortedWith(
-                compareByDescending<Vehicle> { it.favorito }
-                    .thenBy { it.ordenAlta }
-            )
+        return vehicleOrder.sort(vehicleRepository.findAllByUser(session.email))
+    }
+
+    /**
+     * HU-20: Alternar estado favorito de un vehículo y devolver la lista ordenada.
+     */
+    fun toggleFavorite(nombre: String): List<Vehicle> {
+        val session = sessionManager.sesionActiva
+        if (session == null || !session.autenticado) {
+            throw UnauthorizedActionException()
+        }
+        val normalizedTarget = nombre.normalizedVehicleName()
+        if (normalizedTarget.isEmpty()) throw ElementNotFoundException()
+        return try {
+            val existing = vehicleRepository.findAllByUser(session.email)
+                .firstOrNull { it.nombre.normalizedVehicleName() == normalizedTarget }
+                ?: throw ElementNotFoundException()
+            if (!vehicleRepository.updateFavorite(session.email, existing.nombre, !existing.favorito)) {
+                throw ElementNotFoundException()
+            }
+            vehicleOrder.sort(vehicleRepository.findAllByUser(session.email))
+        } catch (ex: ElementNotFoundException) {
+            throw ex
+        } catch (ex: UnauthorizedActionException) {
+            throw ex
+        } catch (ex: RuntimeException) {
+            throw FavoriteSyncException(cause = ex)
+        }
     }
 
     /**

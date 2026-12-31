@@ -18,10 +18,10 @@ import es.uji.wise.maps.model.RouteNotCalculatedException
 import es.uji.wise.maps.model.RouteNotFoundException
 import es.uji.wise.maps.model.RouteServiceUnavailableException
 import es.uji.wise.maps.model.RouteSummary
-import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.RouteType
 import es.uji.wise.maps.model.RouteVehicleNotFoundException
 import es.uji.wise.maps.model.SameRoutePlaceException
+import es.uji.wise.maps.model.SavedRouteKey
 import es.uji.wise.maps.model.UnauthorizedActionException
 import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.model.VehicleMobilityMismatchException
@@ -367,6 +367,41 @@ class RouteViewModel(
                 it.copy(
                     banner = StatusBanner(
                         message = ex.message ?: "No se pudo guardar la ruta.",
+                        kind = BannerKind.ERROR
+                    )
+                )
+            }
+        }
+    }
+
+    fun toggleSavedRouteFavorite(key: SavedRouteKey) {
+        try {
+            val updatedList = routeService.toggleFavoriteRoute(key)
+            val updatedRoute = updatedList.firstOrNull { it.savedKey() == key }
+            val message = if (updatedRoute?.favorito == true) {
+                "Ruta añadida a favoritos."
+            } else {
+                "Ruta quitada de favoritos."
+            }
+            _uiState.update { state ->
+                state.copy(
+                    savedRoutes = updatedList,
+                    selectedSavedRoute = state.selectedSavedRoute?.let { sel ->
+                        if (sel.savedKey() == key && updatedRoute != null) updatedRoute else sel
+                    },
+                    route = if (state.route?.savedKey() == key && updatedRoute != null) {
+                        updatedRoute
+                    } else {
+                        state.route
+                    },
+                    banner = StatusBanner(message = message, kind = BannerKind.SUCCESS)
+                )
+            }
+        } catch (ex: RuntimeException) {
+            _uiState.update {
+                it.copy(
+                    banner = StatusBanner(
+                        message = ex.message ?: "No se pudo actualizar el favorito de la ruta.",
                         kind = BannerKind.ERROR
                     )
                 )
