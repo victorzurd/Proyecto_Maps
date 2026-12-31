@@ -77,7 +77,6 @@ jobs:
         run: ./gradlew assembleDebug compileDebugUnitTestKotlin
 
       - name: "Run Unit & Acceptance Tests (ATDD Report)"
-        continue-on-error: true
         run: ./gradlew testDebugUnitTest --continue
 
       - name: "Upload Test Report Artifact"
