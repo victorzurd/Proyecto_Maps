@@ -169,7 +169,8 @@ class RouteViewModel(
                 ?: cars.firstOrNull { it.nombre.equals(state.defaultMobility, ignoreCase = true) }
                 ?: cars.firstOrNull()
             updated.copy(
-                vehicleName = if (state.mobility == MobilityMode.COCHE) selected?.nombre else state.vehicleName,
+                vehicleName = if (state.mobility == MobilityMode.COCHE) selected?.nombre
+                    else state.vehicleName?.takeIf { name -> vehicles.any { it.nombre == name } },
                 useDefaultPreferences = state.useDefaultPreferences && updated.defaultMode != null
             )
         }

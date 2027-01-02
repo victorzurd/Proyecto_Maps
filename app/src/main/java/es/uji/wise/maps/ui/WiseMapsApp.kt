@@ -34,6 +34,7 @@ import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.routes.RouteScreen
 import es.uji.wise.maps.ui.routes.RouteViewModel
 import es.uji.wise.maps.ui.vehicles.VehiclesScreen
+import es.uji.wise.maps.ui.vehicles.mode
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
 
 enum class WiseDestination(val label: String, val icon: Int, val selectedIcon: Int = icon) {
@@ -289,21 +290,33 @@ fun WiseMapsApp(
 
                 WiseDestination.VEHICLES -> VehiclesScreen(
                     uiState = vehiclesState,
-                    isAuthenticated = isAuthenticated,
+                    activeName = if (routeState.useDefaultPreferences) routeState.defaultMobility
+                        else routeState.vehicleName ?: routeState.activeMode?.valor,
                     onNameChange = vehiclesViewModel::onNameChange,
                     onTipoChange = vehiclesViewModel::onTipoChange,
                     onTipoEnergiaChange = vehiclesViewModel::onTipoEnergiaChange,
                     onConsumoChange = vehiclesViewModel::onConsumoChange,
-                    onAddVehicle = vehiclesViewModel::addVehicle,
                     onStartEditing = vehiclesViewModel::startEditing,
                     onEditDraftChange = vehiclesViewModel::changeEditDraft,
                     onCancelEditing = vehiclesViewModel::cancelEditing,
-                    onSaveEdit = vehiclesViewModel::saveEdit,
-                    onSelectDefaultMobility = vehiclesViewModel::selectDefaultMobility,
+                    onSubmit = { makeDefault ->
+                        val draft = vehiclesState.editDraft
+                        val name = draft?.name ?: vehiclesState.nameInput
+                        if (draft != null) vehiclesViewModel.saveEdit() else vehiclesViewModel.addVehicle()
+                        val saved = vehiclesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS
+                        if (saved && makeDefault) vehiclesViewModel.selectDefaultMobility(name)
+                        if (saved) routeViewModel.refreshPreferences()
+                        saved
+                    },
+                    onUseForRoute = { vehicle ->
+                        navigate(WiseDestination.ROUTES)
+                        routeViewModel.onUseDefaultPreferencesChanged(false)
+                        vehicle.mode?.let(routeViewModel::onMobilitySelected)
+                        routeViewModel.onVehicleSelected(vehicle.nombre)
+                    },
                     onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
                     onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
                     onDismissBanner = vehiclesViewModel::dismissBanner,
-                    onDeleteVehicle = vehiclesViewModel::deleteVehicle,
                     onRequestDelete = vehiclesViewModel::requestVehicleDeletion,
                     onConfirmDelete = vehiclesViewModel::confirmVehicleDeletion,
                     onCancelDelete = vehiclesViewModel::cancelVehicleDeletion,

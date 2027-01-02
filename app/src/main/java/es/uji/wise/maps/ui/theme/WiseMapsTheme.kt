@@ -18,13 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import es.uji.wise.maps.R
 
-// Temporary aliases for screens still using the original palette.
-val WisePlum = Color(0xFF00685F)
 val WiseOrange = Color(0xFFA36700)
-val WiseOrangeContainer = Color(0xFFFFDDB8)
-val WiseOnOrangeContainer = Color(0xFF653E00)
-val WiseTeal = Color(0xFF00685F)
-val WiseTealContainer = Color(0xFFD8F6F2)
 
 private val WiseLightColorScheme = lightColorScheme(
     primary = Color(0xFF00685F),

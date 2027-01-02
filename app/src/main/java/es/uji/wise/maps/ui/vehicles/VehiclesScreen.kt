@@ -1,421 +1,224 @@
 package es.uji.wise.maps.ui.vehicles
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.*
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.input.KeyboardType
 import es.uji.wise.maps.model.Vehicle
-import es.uji.wise.maps.ui.components.StatusBannerCard
-import es.uji.wise.maps.ui.theme.WiseIcons
-import es.uji.wise.maps.ui.theme.WiseOnOrangeContainer
-import es.uji.wise.maps.ui.theme.WiseOrange
-import es.uji.wise.maps.ui.theme.WiseOrangeContainer
-import es.uji.wise.maps.ui.theme.WisePlum
-import es.uji.wise.maps.ui.theme.WiseTeal
-import es.uji.wise.maps.ui.theme.WiseTealContainer
+import es.uji.wise.maps.model.MobilityMode
+import es.uji.wise.maps.model.TipoEnergia
+
 
 @Composable
 fun VehiclesScreen(
     uiState: VehiclesUiState,
-    isAuthenticated: Boolean,
+    activeName: String?,
     onNameChange: (String) -> Unit,
     onTipoChange: (String) -> Unit,
     onTipoEnergiaChange: (String) -> Unit,
     onConsumoChange: (String) -> Unit,
-    onAddVehicle: () -> Unit,
     onStartEditing: (Vehicle) -> Unit,
     onEditDraftChange: (VehicleEditDraft) -> Unit,
     onCancelEditing: () -> Unit,
-    onSaveEdit: () -> Unit,
-    onSelectDefaultMobility: (String) -> Unit,
+    onSubmit: (makeDefault: Boolean) -> Boolean,
+    onUseForRoute: (Vehicle) -> Unit,
     onRefresh: () -> Unit,
     onGoToAccount: () -> Unit,
     onDismissBanner: () -> Unit,
-    onDeleteVehicle: ((Vehicle) -> Unit)? = null,
-    onRequestDelete: ((Vehicle) -> Unit)? = null,
-    onConfirmDelete: () -> Unit = {},
-    onCancelDelete: () -> Unit = {},
-    onToggleFavorite: (Vehicle) -> Unit = {},
+    onRequestDelete: (Vehicle) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onToggleFavorite: (Vehicle) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Vehículos",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "${uiState.vehicles.size} registrados · favoritos primero",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FilledTonalButton(onClick = onRefresh) {
-                Icon(imageVector = WiseIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Actualizar")
-            }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val draft = uiState.editDraft
+    val colors = MaterialTheme.colorScheme
+    val vehicles = uiState.vehicles
+    val default = vehicles.find { it.nombre.equals(uiState.defaultMobility, true) }
+    val active = vehicles.find { it.nombre.equals(activeName, true) }
+
+    if (adding || draft != null) {
+        val cancel = {
+            adding = false
+            onCancelEditing()
         }
+        BackHandler(onBack = cancel)
+        VehicleEditor(
+            uiState, modifier, isDefault = draft != null && default == draft.vehicle,
+            onType = onTipoChange,
+            onName = { if (draft != null) onEditDraftChange(draft.copy(name = it)) else onNameChange(it) },
+            onEnergy = { if (draft != null) onEditDraftChange(draft.copy(energy = it)) else onTipoEnergiaChange(it) },
+            onConsumption = { if (draft != null) onEditDraftChange(draft.copy(consumption = it)) else onConsumoChange(it) },
+            onSubmit = { if (onSubmit(it)) adding = false },
+            onCancel = cancel, onDismiss = onDismissBanner
+        )
+        return
+    }
 
-        if (uiState.editDraft == null) {
-            uiState.banner?.let { banner ->
-                StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
-            }
+    uiState.vehiclePendingDeletion?.let { vehicle ->
+        DeleteDialog("¿Eliminar vehículo?", "Se eliminará «${vehicle.nombre}» de tus vehículos.",
+            onConfirmDelete, onCancelDelete)
+    }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp, top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            VehicleHero(active?.nombre ?: activeName?.replaceFirstChar { it.uppercase() } ?: "Sin transporte seleccionado",
+                active?.icon ?: MobilityMode.fromString(activeName.orEmpty())?.icon ?: R.drawable.ic_directions_car,
+                "Vehículo activo", "Sincronizado con el planificador de rutas")
         }
-
-        if (!isAuthenticated) {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Inicia sesión para gestionar tus vehículos", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = onGoToAccount) {
-                        Text("Ir a Cuenta")
-                    }
+        uiState.banner?.let { banner -> item { StatusBannerCard(banner, onDismissBanner) } }
+        item {
+            SectionTitle("Predeterminado para rutas") {
+                TextButton(onGoToAccount, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Symbol(R.drawable.ic_verified, 16.dp)
+                    Text(" Principal", style = MaterialTheme.typography.labelSmall)
                 }
             }
-        } else {
-            // Formulario alta
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Alta de vehículo", style = MaterialTheme.typography.titleMedium)
-
-                    OutlinedTextField(
-                        value = uiState.nameInput,
-                        onValueChange = onNameChange,
-                        label = { Text("Nombre del vehículo") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = uiState.tipoInput == "coche",
-                            onClick = { onTipoChange("coche") },
-                            label = { Text("Coche") }
-                        )
-                        FilterChip(
-                            selected = uiState.tipoInput == "bicicleta",
-                            onClick = { onTipoChange("bicicleta") },
-                            label = { Text("Bicicleta") }
-                        )
-                    }
-
-                    if (uiState.tipoInput == "coche") {
-                        VehicleEnergyFields(
-                            energy = uiState.tipoEnergiaInput,
-                            consumption = uiState.consumoInput,
-                            onEnergyChange = onTipoEnergiaChange,
-                            onConsumptionChange = onConsumoChange
-                        )
-                    }
-
-                    Button(
-                        onClick = onAddVehicle,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(imageVector = WiseIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Guardar vehículo")
-                    }
-                }
-            }
-
-            // Modo general por defecto (HU-21)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Por defecto:", style = MaterialTheme.typography.labelLarge)
-                FilterChip(
-                    selected = uiState.defaultMobility.equals("a pie", ignoreCase = true),
-                    onClick = { onSelectDefaultMobility("a pie") },
-                    label = { Text("A pie") }
-                )
-                FilterChip(
-                    selected = uiState.defaultMobility.equals("bicicleta", ignoreCase = true),
-                    onClick = { onSelectDefaultMobility("bicicleta") },
-                    label = { Text("Bicicleta") }
-                )
-            }
-
-            // Lista vehiculos
-            Text("Tus vehículos", style = MaterialTheme.typography.titleMedium)
-
-            if (uiState.vehicles.isEmpty()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ) {
-                    Text(
-                        text = "No tienes vehículos dados de alta.",
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+            if (default != null) {
+                VehicleCard(default, featured = true, active = active == default, isDefault = true,
+                    onEdit = { onStartEditing(default) }, onFavorite = { onToggleFavorite(default) },
+                    onDelete = { onRequestDelete(default) }, onUse = { onUseForRoute(default) })
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items = uiState.vehicles, key = { "${it.ordenAlta}-${it.nombre}" }) { v ->
-                        val isDefault = uiState.defaultMobility.equals(v.nombre, ignoreCase = true)
-                        VehicleCard(
-                            vehicle = v,
-                            isDefault = isDefault,
-                            onSetDefault = { onSelectDefaultMobility(v.nombre) },
-                            onToggleFavorite = { onToggleFavorite(v) },
-                            onEdit = { onStartEditing(v) },
-                            onDelete = (onRequestDelete ?: onDeleteVehicle)?.let { callback -> { callback(v) } }
-                        )
+                WiseCard(Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onGoToAccount)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(MobilityMode.fromString(uiState.defaultMobility.orEmpty())?.icon ?: R.drawable.ic_star_fill)
+                        Column(Modifier.weight(1f)) {
+                            Text(uiState.defaultMobility?.replaceFirstChar { it.uppercase() } ?: "Elegir transporte",
+                                style = MaterialTheme.typography.titleSmall)
+                            Text("Configurar preferencias en Perfil", style = MaterialTheme.typography.bodySmall, color = colors.secondary)
+                        }
+                        Symbol(R.drawable.ic_chevron_right)
                     }
                 }
             }
         }
-    }
-
-    val editDraft = uiState.editDraft
-    if (isAuthenticated && editDraft != null) {
-        AlertDialog(
-            onDismissRequest = onCancelEditing,
-            title = { Text("Editar vehículo") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    uiState.banner?.let { banner ->
-                        StatusBannerCard(banner = banner, onDismiss = onDismissBanner)
-                    }
-                    OutlinedTextField(
-                        value = editDraft.name,
-                        onValueChange = { onEditDraftChange(editDraft.copy(name = it)) },
-                        label = { Text("Nombre del vehículo") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    if (editDraft.vehicle.tipo == "coche") {
-                        VehicleEnergyFields(
-                            energy = editDraft.energy,
-                            consumption = editDraft.consumption,
-                            onEnergyChange = { onEditDraftChange(editDraft.copy(energy = it)) },
-                            onConsumptionChange = { onEditDraftChange(editDraft.copy(consumption = it)) }
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = onSaveEdit) { Text("Guardar cambios") } },
-            dismissButton = { TextButton(onClick = onCancelEditing) { Text("Cancelar") } }
-        )
-    }
-
-    val pendingDeletion = uiState.vehiclePendingDeletion
-    if (isAuthenticated && pendingDeletion != null) {
-        AlertDialog(
-            onDismissRequest = onCancelDelete,
-            title = { Text("¿Eliminar vehículo?") },
-            text = { Text("Se eliminará \"${pendingDeletion.nombre}\" de tus vehículos.") },
-            confirmButton = {
-                TextButton(onClick = onConfirmDelete) {
-                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelDelete) { Text("Cancelar") }
+        item {
+            SectionTitle("Mis vehículos") {
+                Text("${vehicles.size} registrados", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                ActionIcon(R.drawable.ic_refresh, "Actualizar vehículos", onClick = onRefresh)
             }
-        )
+        }
+        if (vehicles.isEmpty()) item {
+            InfoPanel("Añade tu coche, bicicleta o modo a pie para elegirlo al planificar una ruta.",
+                "Tu garaje está vacío")
+        }
+        items(vehicles, key = { it.nombre }) { vehicle ->
+            VehicleCard(vehicle, featured = false, active = active == vehicle, isDefault = default == vehicle,
+                onEdit = { onStartEditing(vehicle) }, onFavorite = { onToggleFavorite(vehicle) },
+                onDelete = { onRequestDelete(vehicle) }, onUse = { onUseForRoute(vehicle) })
+        }
+        item {
+            Surface(onClick = {
+                onDismissBanner()
+                onNameChange("")
+                onTipoChange("coche")
+                onTipoEnergiaChange("combustible")
+                onConsumoChange("")
+                adding = true
+            }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, colors.surfaceContainer), shadowElevation = 1.dp) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconTile(R.drawable.ic_add)
+                    Column(Modifier.weight(1f)) {
+                        Text("Añadir nuevo vehículo", style = MaterialTheme.typography.titleSmall)
+                        Text("Coche, bicicleta o senderismo", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    Symbol(R.drawable.ic_chevron_right, color = colors.secondary)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun VehicleEnergyFields(
-    energy: String?,
-    consumption: String,
-    onEnergyChange: (String) -> Unit,
-    onConsumptionChange: (String) -> Unit
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = energy == "combustible",
-            onClick = { onEnergyChange("combustible") },
-            label = { Text("Combustible (L/100km)") },
-            modifier = Modifier.weight(1f)
-        )
-        FilterChip(
-            selected = energy == "electricidad",
-            onClick = { onEnergyChange("electricidad") },
-            label = { Text("Eléctrico (kWh/100km)") },
-            modifier = Modifier.weight(1f)
-        )
+internal fun VehicleHero(title: String, icon: Int, eyebrow: String? = null, subtitle: String? = null, id: Int? = null) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(
+        Brush.horizontalGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainerHigh,
+            colors.primaryContainer)), MaterialTheme.shapes.medium).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(44.dp).background(colors.primary, if (eyebrow == null) MaterialTheme.shapes.small else CircleShape),
+            contentAlignment = Alignment.Center) {
+            Symbol(icon, 22.dp, colors.onPrimary)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (eyebrow != null) Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if (id != null) Tag("#V-$id")
+        if (eyebrow != null) Tag("● En uso", color = colors.primary, ink = colors.onPrimary)
     }
-    OutlinedTextField(
-        value = consumption,
-        onValueChange = onConsumptionChange,
-        label = { Text("Consumo medio") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true
-    )
 }
 
 @Composable
 private fun VehicleCard(
-    vehicle: Vehicle,
-    isDefault: Boolean,
-    onSetDefault: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: (() -> Unit)? = null
+    vehicle: Vehicle, featured: Boolean, active: Boolean, isDefault: Boolean,
+    onEdit: () -> Unit, onFavorite: () -> Unit, onDelete: () -> Unit, onUse: () -> Unit
 ) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (vehicle.favorito) WiseTealContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (vehicle.favorito) WiseTeal else WisePlum),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = WiseIcons.DirectionsCar,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
+    val colors = MaterialTheme.colorScheme
+    WiseCard(padding = 14.dp, spacing = 8.dp,
+        border = if (active && !featured) BorderStroke(1.dp, colors.primary.copy(.25f)) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(vehicle.icon, if (featured) 56.dp else 48.dp, active || featured)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(vehicle.category.uppercase(), Modifier.background(
+                    if (vehicle.electric) colors.primaryContainer else colors.surfaceContainerHigh,
+                    RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall)
+                Text(vehicle.nombre, style = if (featured) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (isDefault) Text("Predeterminado", style = MaterialTheme.typography.bodySmall, color = colors.primary)
             }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = vehicle.nombre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (vehicle.favorito) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = WiseOrangeContainer
-                        ) {
-                            Text(
-                                text = "Favorito",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WiseOnOrangeContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    if (isDefault) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = WiseTealContainer
-                        ) {
-                            Text(
-                                text = "Por defecto",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WiseTeal,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                val extraInfo = buildString {
-                    append("Tipo: ${vehicle.tipo.replaceFirstChar { it.uppercase() }}")
-                    vehicle.tipoEnergia?.let { append(" · $it") }
-                    vehicle.consumoMedio?.let { append(" · $it") }
-                }
-                Text(
-                    text = extraInfo,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (vehicle.favorito) WiseIcons.StarFilled else WiseIcons.StarOutline,
-                        contentDescription = if (vehicle.favorito) "Quitar de favoritos" else "Marcar como favorito",
-                        tint = if (vehicle.favorito) WiseOrange else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (!isDefault) {
-                    TextButton(onClick = onSetDefault) { Text("Por defecto") }
-                }
-                TextButton(onClick = onEdit) { Text("Editar") }
-                onDelete?.let { action ->
-                    TextButton(onClick = action) {
-                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                    }
+            ActionIcon(R.drawable.ic_edit, "Editar ${vehicle.nombre}", onClick = onEdit)
+            if (!featured) ActionIcon(R.drawable.ic_delete, "Eliminar ${vehicle.nombre}", colors.error, onDelete)
+        }
+        Row(Modifier.fillMaxWidth().background(colors.surfaceContainerLow, RoundedCornerShape(8.dp))
+            .padding(9.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Symbol(vehicle.energyIcon, 18.dp, colors.primary)
+            Text(if (vehicle.mode == MobilityMode.COCHE) "Consumo medio" else "Gasto energético",
+                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Text(vehicle.consumptionLabel, style = MaterialTheme.typography.titleSmall,
+                color = if (active) colors.primary else colors.onSurface)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (featured) {
+                Symbol(R.drawable.ic_check_circle, 16.dp, colors.primary)
+                Text("  Selección predeterminada", Modifier.weight(1f), color = colors.primary, style = MaterialTheme.typography.labelSmall)
+                Tag("Configurado")
+            } else {
+                FavoriteAction(vehicle.favorito, vehicle.nombre, onFavorite)
+                if (active) Text("Activo en ruta", style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                Spacer(Modifier.weight(1f))
+                FilledTonalButton(onUse, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (active) colors.primary else colors.surfaceContainerHigh,
+                        contentColor = if (active) colors.onPrimary else colors.onSurface)) {
+                    Symbol(if (active) R.drawable.ic_check else R.drawable.ic_touch_app, 16.dp)
+                    Text(if (active) " En uso" else " Seleccionar para ruta", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
