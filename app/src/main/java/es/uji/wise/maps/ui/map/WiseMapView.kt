@@ -4,45 +4,56 @@ import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.model.Route
-import org.maplibre.android.MapLibre
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.Symbol
+import kotlin.math.roundToInt
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
-import es.uji.wise.maps.R
-import es.uji.wise.maps.ui.components.Symbol
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
@@ -84,6 +95,7 @@ fun WiseMapView(
     onMapClick: (lat: Double, lon: Double) -> Unit,
     route: Route? = null,
     overview: Boolean = false,
+    preview: Boolean = false,
     showZoom: Boolean = true,
     recenter: Int = 0,
     modifier: Modifier = Modifier
@@ -174,7 +186,7 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(map, styleLoaded, places, selectedLat, selectedLon, route) {
+    LaunchedEffect(map, styleLoaded, places, selectedLat, selectedLon, route, preview) {
         val readyMap = map ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
         val style = readyMap.style ?: return@LaunchedEffect
@@ -208,7 +220,7 @@ fun WiseMapView(
             routeSource.setGeoJson(routeCollection)
         }
 
-        val savedFeatures = places.map { place ->
+        val savedFeatures = (if (preview) emptyList() else places).map { place ->
             Feature.fromGeometry(Point.fromLngLat(place.longitud, place.latitud))
         }
         val savedCollection = FeatureCollection.fromFeatures(savedFeatures)
@@ -249,7 +261,7 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(map, styleLoaded, focusedPlace, route, overview, if (overview) places else null, recenter) {
+    LaunchedEffect(map, styleLoaded, focusedPlace, route, preview, overview, if (overview) places else null, recenter) {
         val readyMap = map ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
         val points = when {
@@ -263,7 +275,7 @@ fun WiseMapView(
             points.all { it == points.first() } -> CameraUpdateFactory.newLatLngZoom(points.first(), 14.5)
             else -> {
                 val bounds = LatLngBounds.Builder().includes(points).build()
-                val inset = (mapView.resources.displayMetrics.density * if (overview) 40 else 52).toInt()
+                val inset = (mapView.resources.displayMetrics.density * if (overview && !preview) 40 else 58).toInt()
                 CameraUpdateFactory.newLatLngBounds(bounds, inset)
             }
         }
@@ -276,6 +288,19 @@ fun WiseMapView(
             modifier = Modifier.fillMaxSize()
         )
 
+        val readyMap = map
+        if (readyMap != null && styleLoaded) {
+            when {
+                preview && places.size == 2 -> MapEndpoints(
+                    readyMap, LatLng(places.first().latitud, places.first().longitud),
+                    LatLng(places.last().latitud, places.last().longitud), true
+                )
+                route != null && route.trayecto.size >= 2 -> MapEndpoints(
+                    readyMap, route.trayecto.first().let { LatLng(it.latitude, it.longitude) },
+                    route.trayecto.last().let { LatLng(it.latitude, it.longitude) }, false
+                )
+            }
+        }
         if (showZoom) Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -313,6 +338,41 @@ private fun MapControlButton(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Symbol(icon, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+// Keep labels and the straight-line preview aligned with the actual MapLibre camera.
+@Composable
+private fun MapEndpoints(map: MapLibreMap, origin: LatLng, destination: LatLng, preview: Boolean) {
+    var a by remember { mutableStateOf(Offset.Zero) }
+    var b by remember { mutableStateOf(Offset.Zero) }
+    DisposableEffect(map, origin, destination) {
+        fun project(point: LatLng) = map.projection.toScreenLocation(point).let { Offset(it.x, it.y) }
+        fun update() {
+            a = project(origin)
+            b = project(destination)
+        }
+        val moving = MapLibreMap.OnCameraMoveListener { update() }
+        val idle = MapLibreMap.OnCameraIdleListener { update() }
+        map.addOnCameraMoveListener(moving)
+        map.addOnCameraIdleListener(idle)
+        update()
+        onDispose {
+            map.removeOnCameraMoveListener(moving)
+            map.removeOnCameraIdleListener(idle)
+        }
+    }
+    if (preview) Canvas(Modifier.fillMaxSize()) {
+        drawLine(Color(0xFF008378), a, b, strokeWidth = 3.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
+    }
+    for ((letter, position) in listOf("A" to a, "B" to b)) {
+        Box(Modifier.offset {
+            IntOffset(position.x.roundToInt() - 17.dp.roundToPx(), position.y.roundToInt() - 17.dp.roundToPx())
+        }.size(34.dp).background(if (letter == "A") Color(0xFF00685F) else Color(0xFF925B00), CircleShape)
+            .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            Text(letter, style = MaterialTheme.typography.titleSmall, color = Color.White)
         }
     }
 }
