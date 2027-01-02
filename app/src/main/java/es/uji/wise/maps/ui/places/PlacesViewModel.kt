@@ -247,6 +247,11 @@ class PlacesViewModel(
         }
     }
 
+    fun prepareForm() {
+        toponymSearch?.cancel()
+        _uiState.update { PlacesUiState(places = it.places) }
+    }
+
     fun focusPlace(place: PlaceOfInterest) {
         toponymSearch?.cancel()
         _uiState.update {
@@ -254,6 +259,8 @@ class PlacesViewModel(
                 entryMode = PlaceEntryMode.COORDINATES,
                 isSearchingToponym = false,
                 focusedPlace = place,
+                banner = null,
+                placeName = place.nombre + " (copia)",
                 selectedLat = place.latitud,
                 selectedLon = place.longitud,
                 latitudeInput = formatCoordinate(place.latitud),

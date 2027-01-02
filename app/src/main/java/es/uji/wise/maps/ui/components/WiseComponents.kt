@@ -259,3 +259,18 @@ fun GpsStatus() {
         color = if (active) colors.primaryContainer else colors.surfaceContainer,
         ink = if (active) colors.onPrimaryContainer else colors.secondary)
 }
+
+@Composable
+fun FilterPill(label: String, active: Boolean, icon: Int? = null, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val ink = if (active) colors.onPrimary else colors.onSurface
+    Row(Modifier.heightIn(min = 40.dp).clip(CircleShape).selectable(active, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.background(if (active) colors.primary else colors.surfaceContainer, CircleShape)
+            .padding(horizontal = 13.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) Symbol(icon, 15.dp, if (!active && icon == R.drawable.ic_star_fill) colors.tertiary else ink)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
+        }
+    }
+}

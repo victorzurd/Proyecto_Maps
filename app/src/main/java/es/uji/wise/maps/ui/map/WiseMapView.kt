@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,9 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -42,7 +39,10 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.Symbol
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
@@ -83,6 +83,9 @@ fun WiseMapView(
     focusedPlace: PlaceOfInterest?,
     onMapClick: (lat: Double, lon: Double) -> Unit,
     route: Route? = null,
+    overview: Boolean = false,
+    showZoom: Boolean = true,
+    recenter: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -92,7 +95,7 @@ fun WiseMapView(
 
     val mapView = remember(context) {
         MapLibre.getInstance(context.applicationContext)
-        MapView(context).apply {
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
             setOnTouchListener { view, _ ->
                 view.parent?.requestDisallowInterceptTouchEvent(true)
                 false
@@ -196,7 +199,7 @@ fun WiseMapView(
             style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, routeCollection))
             style.addLayer(
                 LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                    lineColor(AndroidColor.parseColor("#B80D48")),
+                    lineColor(AndroidColor.parseColor("#008378")),
                     lineWidth(5f),
                     lineOpacity(0.9f)
                 )
@@ -214,7 +217,7 @@ fun WiseMapView(
             style.addSource(GeoJsonSource(SAVED_PLACES_SOURCE_ID, savedCollection))
             style.addLayer(
                 CircleLayer(SAVED_PLACES_LAYER_ID, SAVED_PLACES_SOURCE_ID).withProperties(
-                    circleColor(AndroidColor.parseColor("#2B6A6C")),
+                    circleColor(AndroidColor.parseColor("#00685F")),
                     circleRadius(8f),
                     circleStrokeColor(AndroidColor.WHITE),
                     circleStrokeWidth(2.5f)
@@ -235,9 +238,9 @@ fun WiseMapView(
             style.addSource(GeoJsonSource(SELECTED_POINT_SOURCE_ID, selectedCollection))
             style.addLayer(
                 CircleLayer(SELECTED_POINT_LAYER_ID, SELECTED_POINT_SOURCE_ID).withProperties(
-                    circleColor(AndroidColor.parseColor("#B80D48")),
+                    circleColor(AndroidColor.parseColor("#008378")),
                     circleRadius(9.5f),
-                    circleStrokeColor(AndroidColor.parseColor("#F29724")),
+                    circleStrokeColor(AndroidColor.parseColor("#FFFFFF")),
                     circleStrokeWidth(3f)
                 )
             )
@@ -246,36 +249,25 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(map, styleLoaded, focusedPlace) {
+    LaunchedEffect(map, styleLoaded, focusedPlace, route, overview, if (overview) places else null, recenter) {
         val readyMap = map ?: return@LaunchedEffect
-        val target = focusedPlace ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
-        readyMap.animateCamera(
-            CameraUpdateFactory.newLatLngZoom(
-                LatLng(target.latitud, target.longitud),
-                14.5
-            )
-        )
-    }
-
-    LaunchedEffect(map, styleLoaded, route) {
-        val readyMap = map ?: return@LaunchedEffect
-        val coordinates = route?.trayecto.orEmpty()
-        if (!styleLoaded || coordinates.isEmpty()) return@LaunchedEffect
-
-        mapView.post {
-            if (coordinates.size == 1) {
-                val point = coordinates.first()
-                readyMap.animateCamera(
-                    CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), 13.5)
-                )
-            } else {
-                val bounds = LatLngBounds.Builder().apply {
-                    coordinates.forEach { include(LatLng(it.latitude, it.longitude)) }
-                }.build()
-                runCatching { readyMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 36)) }
+        val points = when {
+            route != null -> route.trayecto.map { LatLng(it.latitude, it.longitude) }
+            focusedPlace != null -> listOf(LatLng(focusedPlace.latitud, focusedPlace.longitud))
+            overview -> places.map { LatLng(it.latitud, it.longitud) }
+            else -> emptyList()
+        }
+        val camera = when {
+            points.isEmpty() -> CameraUpdateFactory.newLatLngZoom(DEFAULT_CENTER_UJI, DEFAULT_ZOOM)
+            points.all { it == points.first() } -> CameraUpdateFactory.newLatLngZoom(points.first(), 14.5)
+            else -> {
+                val bounds = LatLngBounds.Builder().includes(points).build()
+                val inset = (mapView.resources.displayMetrics.density * if (overview) 40 else 52).toInt()
+                CameraUpdateFactory.newLatLngBounds(bounds, inset)
             }
         }
+        readyMap.animateCamera(camera)
     }
 
     Box(modifier = modifier) {
@@ -284,19 +276,19 @@ fun WiseMapView(
             modifier = Modifier.fillMaxSize()
         )
 
-        Column(
+        if (showZoom) Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             MapControlButton(
-                label = "+",
+                icon = R.drawable.ic_add,
                 description = "Acercar mapa",
                 onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn()) }
             )
             MapControlButton(
-                label = "−",
+                icon = R.drawable.ic_remove,
                 description = "Alejar mapa",
                 onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
             )
@@ -306,7 +298,7 @@ fun WiseMapView(
 
 @Composable
 private fun MapControlButton(
-    label: String,
+    icon: Int,
     description: String,
     onClick: () -> Unit
 ) {
@@ -320,12 +312,7 @@ private fun MapControlButton(
             .semantics { contentDescription = description }
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Symbol(icon, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

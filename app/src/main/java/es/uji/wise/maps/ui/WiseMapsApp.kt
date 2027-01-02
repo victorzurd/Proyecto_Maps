@@ -232,7 +232,12 @@ fun WiseMapsApp(
                     onPlaceNameChange = placesViewModel::onPlaceNameChange,
                     onLatitudeChange = placesViewModel::onLatitudeChange,
                     onLongitudeChange = placesViewModel::onLongitudeChange,
-                    onAddPlace = placesViewModel::addPlace,
+                    onAddPlace = {
+                        placesViewModel.addPlace()
+                        if (placesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS) {
+                            appContainer.selectDestination(WiseDestination.PLACES)
+                        }
+                    },
                     onDismissBanner = placesViewModel::dismissBanner,
                     modifier = contentModifier
                 )
@@ -265,7 +270,6 @@ fun WiseMapsApp(
 
                 WiseDestination.PLACES -> PlacesScreen(
                     uiState = placesState,
-                    isAuthenticated = isAuthenticated,
                     onRefresh = { placesViewModel.refreshPlaces(silentIfNotLoggedIn = false) },
                     onSelectPlaceOnMap = { place ->
                         placesViewModel.focusPlace(place)
@@ -275,8 +279,10 @@ fun WiseMapsApp(
                     onRequestDelete = placesViewModel::requestPlaceDeletion,
                     onConfirmDelete = placesViewModel::confirmPlaceDeletion,
                     onCancelDelete = placesViewModel::cancelPlaceDeletion,
-                    onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
-                    onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
+                    onGoToMap = {
+                        placesViewModel.prepareForm()
+                        navigate(WiseDestination.MAP)
+                    },
                     onDismissBanner = placesViewModel::dismissBanner,
                     modifier = contentModifier
                 )
