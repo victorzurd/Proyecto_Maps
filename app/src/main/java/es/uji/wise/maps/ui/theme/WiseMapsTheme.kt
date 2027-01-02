@@ -13,122 +13,107 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import es.uji.wise.maps.R
 
-/**
- * Paleta corporativa oficial de Wise Maps (Identidad Visual Equipo Wise).
- */
-val WisePlum = Color(0xFFB80D48)
-val WisePlumDark = Color(0xFF8B0835)
-val WisePlumContainer = Color(0xFFFDE8EF)
-val WiseOnPlumContainer = Color(0xFF3E0018)
-
-val WiseOrange = Color(0xFFF29724)
-val WiseOrangeDark = Color(0xFFC4730A)
-val WiseOrangeContainer = Color(0xFFFFF3E0)
-val WiseOnOrangeContainer = Color(0xFF442500)
-
-val WiseTeal = Color(0xFF2B6A6C)
-val WiseTealContainer = Color(0xFFDFF1F1)
-val WiseOnTealContainer = Color(0xFF0A3234)
-
-val WiseDarkGrey = Color(0xFF404040)
-val WiseMutedGrey = Color(0xFF6B7280)
-val WiseCanvas = Color(0xFFF7F8FA)
-val WiseSurface = Color(0xFFFFFFFF)
-val WiseSurfaceVariant = Color(0xFFEEF1F5)
-val WiseOutline = Color(0xFFD5DCE4)
-
-val WiseError = Color(0xFFBA1A1A)
-val WiseErrorContainer = Color(0xFFFFDAD6)
-val WiseSuccess = Color(0xFF1E7E4E)
-val WiseSuccessContainer = Color(0xFFE3F7EC)
+// Temporary aliases for screens still using the original palette.
+val WisePlum = Color(0xFF00685F)
+val WiseOrange = Color(0xFFA36700)
+val WiseOrangeContainer = Color(0xFFFFDDB8)
+val WiseOnOrangeContainer = Color(0xFF653E00)
+val WiseTeal = Color(0xFF00685F)
+val WiseTealContainer = Color(0xFFD8F6F2)
 
 private val WiseLightColorScheme = lightColorScheme(
-    primary = WisePlum,
+    primary = Color(0xFF00685F),
     onPrimary = Color.White,
-    primaryContainer = WisePlumContainer,
-    onPrimaryContainer = WiseOnPlumContainer,
-    secondary = WiseOrange,
+    primaryContainer = Color(0xFFD8F6F2),
+    onPrimaryContainer = Color(0xFF005049),
+    secondary = Color(0xFF565E74),
     onSecondary = Color.White,
-    secondaryContainer = WiseOrangeContainer,
-    onSecondaryContainer = WiseOnOrangeContainer,
-    tertiary = WiseTeal,
+    secondaryContainer = Color(0xFFDAE2FD),
+    onSecondaryContainer = Color(0xFF3F465C),
+    tertiary = Color(0xFF925B00),
     onTertiary = Color.White,
-    tertiaryContainer = WiseTealContainer,
-    onTertiaryContainer = WiseOnTealContainer,
-    background = WiseCanvas,
-    onBackground = WiseDarkGrey,
-    surface = WiseSurface,
-    onSurface = WiseDarkGrey,
-    surfaceVariant = WiseSurfaceVariant,
-    onSurfaceVariant = WiseMutedGrey,
-    outline = WiseOutline,
-    error = WiseError,
-    onError = Color.White,
-    errorContainer = WiseErrorContainer,
-    onErrorContainer = Color(0xFF410002)
+    tertiaryContainer = Color(0xFFFFDDB8),
+    onTertiaryContainer = Color(0xFF653E00),
+    background = Color(0xFFF8F9FF),
+    onBackground = Color(0xFF0B1C30),
+    surface = Color.White,
+    onSurface = Color(0xFF0B1C30),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFEFF4FF),
+    surfaceContainer = Color(0xFFE5EEFF),
+    surfaceContainerHigh = Color(0xFFDCE9FF),
+    surfaceContainerHighest = Color(0xFFD3E4FE),
+    surfaceVariant = Color(0xFFEFF4FF),
+    onSurfaceVariant = Color(0xFF3D4947),
+    outline = Color(0xFF6D7A77),
+    outlineVariant = Color(0xFFBCC9C6),
+    error = Color(0xFFBA1A1A),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A)
 )
 
 private val WiseDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFFF7DA1),
-    onPrimary = Color(0xFF5D0024),
-    primaryContainer = WisePlumDark,
-    onPrimaryContainer = WisePlumContainer,
-    secondary = Color(0xFFFFBA66),
-    onSecondary = Color(0xFF482900),
-    secondaryContainer = Color(0xFF6A3D00),
-    onSecondaryContainer = WiseOrangeContainer,
-    tertiary = Color(0xFF7CD0D2),
-    onTertiary = Color(0xFF003739),
-    tertiaryContainer = Color(0xFF144E50),
-    onTertiaryContainer = WiseTealContainer,
-    background = Color(0xFF121418),
-    onBackground = Color(0xFFE6E9EF),
-    surface = Color(0xFF1A1D23),
-    onSurface = Color(0xFFE6E9EF),
-    surfaceVariant = Color(0xFF252A33),
-    onSurfaceVariant = Color(0xFFB4BDC9),
-    outline = Color(0xFF3E4654)
+    primary = Color(0xFF6BD8CB),
+    onPrimary = Color(0xFF003731),
+    primaryContainer = Color(0xFF124E49),
+    onPrimaryContainer = Color(0xFF89F5E7),
+    secondary = Color(0xFFBEC6E0),
+    secondaryContainer = Color(0xFF384560),
+    onSecondaryContainer = Color(0xFFDAE2FD),
+    tertiary = Color(0xFFFFB95F),
+    onTertiary = Color(0xFF462A00),
+    tertiaryContainer = Color(0xFF653E00),
+    onTertiaryContainer = Color(0xFFFFDDB8),
+    background = Color(0xFF0B1421),
+    onBackground = Color(0xFFE5EEFF),
+    surface = Color(0xFF142133),
+    onSurface = Color(0xFFE5EEFF),
+    surfaceContainerLowest = Color(0xFF0F1B2A),
+    surfaceContainerLow = Color(0xFF1E2D41),
+    surfaceContainer = Color(0xFF26364C),
+    surfaceContainerHigh = Color(0xFF30415B),
+    surfaceContainerHighest = Color(0xFF3A4B64),
+    surfaceVariant = Color(0xFF1E2D41),
+    onSurfaceVariant = Color(0xFFBCC9C6),
+    outline = Color(0xFF899592),
+    outlineVariant = Color(0xFF394954)
 )
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val Inter = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.inter, weight = it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    }
+)
+
+private fun inter(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) =
+    TextStyle(fontFamily = Inter, fontWeight = weight, fontSize = size.sp,
+        lineHeight = line.sp, letterSpacing = tracking.sp)
+
 private val WiseTypography = Typography(
-    headlineSmall = TextStyle(
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleLarge = TextStyle(
-        fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
-        lineHeight = 24.sp
-    ),
-    titleMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp
-    ),
-    bodyMedium = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    labelLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp
-    ),
-    labelSmall = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp
-    )
+    headlineLarge = inter(32, 40, FontWeight.SemiBold, -0.32),
+    headlineMedium = inter(26, 34, FontWeight.SemiBold, -0.26),
+    headlineSmall = inter(22, 28, FontWeight.SemiBold),
+    titleLarge = inter(18, 24, FontWeight.SemiBold),
+    titleMedium = inter(16, 22, FontWeight.SemiBold),
+    titleSmall = inter(14, 20, FontWeight.SemiBold),
+    bodyLarge = inter(16, 24, FontWeight.Normal),
+    bodyMedium = inter(14, 20, FontWeight.Normal),
+    bodySmall = inter(12, 16, FontWeight.Normal),
+    labelLarge = inter(14, 20, FontWeight.SemiBold, 0.14),
+    labelMedium = inter(12, 16, FontWeight.SemiBold, 0.24),
+    labelSmall = inter(11, 14, FontWeight.Medium, 0.33)
 )
 
 private val WiseShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp)
+    large = RoundedCornerShape(24.dp)
 )
 
 @Composable

@@ -1,57 +1,29 @@
 package es.uji.wise.maps.ui.auth
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.*
+
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.ui.SaveSummary
-import es.uji.wise.maps.ui.components.StatusBannerCard
-import es.uji.wise.maps.ui.theme.WiseIcons
-import es.uji.wise.maps.ui.theme.WisePlum
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -107,382 +79,85 @@ fun AuthScreen(
                 onDecision = onDeleteAccount
             )
         } else {
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(WisePlum),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "W",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
+            val register = uiState.mode == AuthMode.REGISTER
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painterResource(R.drawable.wise_logo), "Wise", Modifier.size(64.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Wise", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Tag("v${BuildConfig.VERSION_NAME}", color = colors.secondaryContainer, ink = colors.secondary)
                 }
-                Text(
-                    "Wise Maps",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("Tu gestor inteligente de rutas, vehículos y lugares de interés.",
+                    Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CircleShape)
-                    .background(colors.surfaceVariant)
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AuthModeTab(
-                    "Iniciar Sesión",
-                    WiseIcons.Login,
-                    uiState.mode == AuthMode.LOGIN,
-                    Modifier.weight(1f)
-                ) { onSelectMode(AuthMode.LOGIN) }
-                AuthModeTab(
-                    "Crear Cuenta",
-                    WiseIcons.PersonAdd,
-                    uiState.mode == AuthMode.REGISTER,
-                    Modifier.weight(1f)
-                ) { onSelectMode(AuthMode.REGISTER) }
-            }
-
-            uiState.banner?.let { StatusBannerCard(banner = it, onDismiss = onDismissBanner) }
-
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.elevatedCardColors(containerColor = colors.surface),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    if (uiState.mode == AuthMode.REGISTER) {
-                        AuthField(
-                            value = uiState.nombre,
-                            onValueChange = onNombreChange,
-                            label = "Nombre Completo",
-                            placeholder = "Carlos Mendoza Ríos",
-                            leading = WiseIcons.Badge,
-                            keyboardType = KeyboardType.Text
-                        )
-                    }
-
-                    val emailValid = uiState.isEmailValid
-                    val emailStatusColor = when {
-                        emailValid -> colors.tertiary
-                        uiState.email.isBlank() -> colors.onSurfaceVariant
-                        else -> colors.error
-                    }
+            Segments(listOf("Iniciar sesión" to R.drawable.ic_login, "Crear cuenta" to R.drawable.ic_person_add),
+                uiState.mode.ordinal) { onSelectMode(AuthMode.entries[it]) }
+            uiState.banner?.let { StatusBannerCard(it, onDismissBanner) }
+            WiseCard(Modifier.padding(top = 8.dp), padding = 20.dp, spacing = 16.dp) {
+                if (register) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                "Correo Electrónico",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (uiState.mode == AuthMode.REGISTER) {
-                                val emailLabel = when {
-                                    uiState.email.isBlank() -> "Formato requerido"
-                                    emailValid -> "Formato válido"
-                                    else -> "Correo incompleto"
-                                }
-                                Text(emailLabel, style = MaterialTheme.typography.labelSmall, color = emailStatusColor)
-                            }
-                        }
-                        AuthInput(
-                            value = uiState.email,
-                            onValueChange = onEmailChange,
-                            placeholder = if (uiState.mode == AuthMode.REGISTER) "conductor@wise.com" else "ejemplo@wise.com",
-                            leading = WiseIcons.Email,
-                            trailing = if (uiState.mode == AuthMode.REGISTER) {
-                                when {
-                                    uiState.email.isBlank() -> WiseIcons.Email
-                                    emailValid -> WiseIcons.Check
-                                    else -> WiseIcons.Close
-                                }
-                            } else null,
-                            trailingTint = emailStatusColor,
-                            keyboardType = KeyboardType.Email
-                        )
+                        Text("Nombre completo", style = MaterialTheme.typography.labelMedium)
+                        WiseInput(uiState.nombre, onNombreChange, "Carlos Mendoza Ríos", icon = R.drawable.ic_badge)
                     }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                "Contraseña",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (uiState.mode == AuthMode.LOGIN) {
-                                Text(
-                                    "¿Olvidaste tu contraseña?",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.primary,
-                                    modifier = Modifier
-                                        .heightIn(min = 32.dp)
-                                        .clickable(role = Role.Button, onClick = onRequestPasswordRecovery)
-                                        .padding(vertical = 6.dp)
-                                )
-                            }
-                        }
-                        AuthInput(
-                            value = uiState.password,
-                            onValueChange = onPasswordChange,
-                            placeholder = if (uiState.mode == AuthMode.REGISTER) "Mínimo 8 caracteres" else "••••••••••••",
-                            leading = WiseIcons.Lock,
-                            trailing = WiseIcons.Visibility,
-                            trailingContentDescription = if (uiState.passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
-                            onTrailingClick = onTogglePasswordVisibility,
-                            keyboardType = KeyboardType.Password,
-                            visualTransformation = if (uiState.passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
-                        )
-                    }
-
-                    if (uiState.mode == AuthMode.REGISTER) {
-                        PasswordStrength(score = uiState.passwordStrengthScore)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.surfaceVariant)
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AuthCheckbox(checked = uiState.acceptsTerms, onCheckedChange = onTermsAcceptanceChange)
-                            Text(
-                                buildAnnotatedString {
-                                    append("Acepto las ")
-                                    withStyle(
-                                        SpanStyle(
-                                            color = colors.primary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = TextDecoration.Underline
-                                        )
-                                    ) { append("Condiciones de Servicio") }
-                                    append(" y la política de privacidad y gestión de flota.")
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(role = Role.Button, onClick = onShowTermsInfo)
-                                    .padding(vertical = 6.dp, horizontal = 4.dp)
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(WiseIcons.Lock, null, Modifier.size(18.dp), tint = colors.primary)
-                            Text(
-                                "La sesión seguirá abierta en este dispositivo hasta que la cierres en Cuenta.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Correo electrónico", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        if (register && uiState.email.isNotBlank()) {
+                            Text(if (uiState.isEmailValid) "Formato válido" else "Correo incompleto",
+                                color = if (uiState.isEmailValid) colors.primary else colors.error,
+                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
-
-                    Button(
-                        onClick = onSubmit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary,
-                            contentColor = colors.onPrimary
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                if (uiState.mode == AuthMode.LOGIN) "Iniciar sesión" else "Crear Cuenta en Wise",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (uiState.mode == AuthMode.LOGIN) {
-                                Text("→", fontWeight = FontWeight.SemiBold)
-                            } else {
-                                Icon(WiseIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
+                    WiseInput(uiState.email, onEmailChange, "ejemplo@wise.com", icon = R.drawable.ic_alternate_email,
+                        keyboard = KeyboardType.Email, error = register && uiState.email.isNotBlank() && !uiState.isEmailValid) {
+                        if (register && uiState.isEmailValid) {
+                            Symbol(R.drawable.ic_check_circle, color = colors.primary)
+                            Spacer(Modifier.width(10.dp))
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuthModeTab(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    TextButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.textButtonColors(
-            containerColor = if (selected) colors.surface else Color.Transparent,
-            contentColor = if (selected) colors.primary else colors.onSurfaceVariant
-        )
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-private fun AuthField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String,
-    leading: ImageVector,
-    keyboardType: KeyboardType
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold
-        )
-        AuthInput(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = placeholder,
-            leading = leading,
-            keyboardType = keyboardType
-        )
-    }
-}
-
-@Composable
-private fun AuthInput(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    leading: ImageVector,
-    keyboardType: KeyboardType,
-    trailing: ImageVector? = null,
-    trailingTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    trailingContentDescription: String? = null,
-    onTrailingClick: (() -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None
-) {
-    val colors = MaterialTheme.colorScheme
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = visualTransformation,
-        cursorBrush = SolidColor(colors.primary),
-        decorationBox = { innerTextField ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(start = 14.dp, end = if (onTrailingClick != null) 0.dp else 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(leading, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(placeholder, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Contraseña", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        if (!register) {
+                            Text("¿Olvidaste tu contraseña?", Modifier.clickable(onClick = onRequestPasswordRecovery),
+                                style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                        }
                     }
-                    innerTextField()
-                }
-                if (trailing != null) {
-                    Spacer(Modifier.width(4.dp))
-                    val trailingModifier = if (onTrailingClick != null) {
-                        Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = onTrailingClick)
-                    } else {
-                        Modifier
-                    }
-                    Box(modifier = trailingModifier, contentAlignment = Alignment.Center) {
-                        Icon(
-                            trailing,
-                            contentDescription = trailingContentDescription,
-                            tint = trailingTint,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    WiseInput(uiState.password, onPasswordChange, if (register) "Mínimo 8 caracteres" else "••••••••••••",
+                        icon = R.drawable.ic_lock, keyboard = KeyboardType.Password,
+                        transformation = if (uiState.passwordVisible) VisualTransformation.None else PasswordVisualTransformation()) {
+                        ActionIcon(if (uiState.passwordVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
+                            if (uiState.passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
+                            onClick = onTogglePasswordVisibility)
                     }
                 }
-            }
-        }
-    )
-}
-
-@Composable
-private fun AuthCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Checkbox),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(if (checked) colors.primary else colors.surface)
-                .border(1.dp, if (checked) colors.primary else colors.outline, RoundedCornerShape(3.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (checked) {
-                Icon(
-                    WiseIcons.Check,
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(15.dp)
-                )
+                if (register) {
+                    PasswordStrength(uiState.passwordStrengthScore)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(uiState.acceptsTerms, onTermsAcceptanceChange)
+                        Text("Acepto las Condiciones de Servicio y la política de privacidad.",
+                            Modifier.clickable(onClick = onShowTermsInfo).padding(vertical = 6.dp),
+                            style = MaterialTheme.typography.bodySmall, color = colors.primary)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(true, onCheckedChange = null, enabled = false,
+                            colors = CheckboxDefaults.colors(disabledCheckedColor = colors.primary))
+                        Text("Recordar sesión", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                        GpsStatus()
+                    }
+                }
+                Button(onClick = onSubmit, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.small) {
+                    Text(if (register) "Crear cuenta en Wise" else "Iniciar sesión")
+                    Spacer(Modifier.width(12.dp))
+                    Symbol(if (register) R.drawable.ic_person_add else R.drawable.ic_arrow_forward)
+                }
             }
         }
     }
@@ -495,8 +170,8 @@ private fun PasswordStrength(score: Int) {
     val labels = listOf("Sin ingresar", "Débil", "Media", "Buena", "Excelente")
     val color = when (safeScore) {
         0, 1 -> colors.error
-        2 -> colors.secondary
-        else -> colors.tertiary
+        2 -> colors.tertiary
+        else -> colors.primary
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -540,15 +215,7 @@ private fun ActiveSessionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(colors.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(WiseIcons.Account, contentDescription = null, tint = colors.primary)
-                }
+                Image(painterResource(R.drawable.wise_avatar), null, Modifier.size(52.dp).clip(CircleShape))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(userName ?: "Usuario Wise Maps", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
                     Text(email, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -569,7 +236,7 @@ private fun ActiveSessionCard(
                 Text("Explorar mapa y guardar lugares")
             }
             TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-                Icon(WiseIcons.Logout, contentDescription = null, tint = colors.primary)
+                Symbol(R.drawable.ic_logout, color = colors.primary)
                 Spacer(Modifier.width(8.dp))
                 Text("Cerrar sesión", color = colors.primary)
             }
@@ -592,12 +259,7 @@ private fun LocalSavePanel(lastSave: SaveSummary?) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                if (lastSave == null) WiseIcons.Info else WiseIcons.Check,
-                null,
-                Modifier.size(20.dp),
-                tint = colors.tertiary
-            )
+            Symbol(if (lastSave == null) R.drawable.ic_info else R.drawable.ic_check, color = colors.primary)
             Text("Guardado automático", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
         }
         if (lastSave == null) {

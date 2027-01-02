@@ -14,14 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.ui.theme.WiseError
-import es.uji.wise.maps.ui.theme.WiseErrorContainer
 import es.uji.wise.maps.ui.theme.WiseIcons
-import es.uji.wise.maps.ui.theme.WiseOnTealContainer
-import es.uji.wise.maps.ui.theme.WiseSuccess
-import es.uji.wise.maps.ui.theme.WiseSuccessContainer
-import es.uji.wise.maps.ui.theme.WiseTeal
-import es.uji.wise.maps.ui.theme.WiseTealContainer
 
 enum class BannerKind {
     INFO,
@@ -40,13 +33,14 @@ fun StatusBannerCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     val (containerColor, contentColor, icon) = when (banner.kind) {
-        BannerKind.INFO -> Triple(WiseTealContainer, WiseOnTealContainer, WiseIcons.Info)
-        BannerKind.SUCCESS -> Triple(WiseSuccessContainer, WiseSuccess, WiseIcons.Check)
-        BannerKind.ERROR -> Triple(WiseErrorContainer, WiseError, WiseIcons.Info)
+        BannerKind.INFO -> Triple(colors.surfaceContainerHigh, colors.onSurface, WiseIcons.Info)
+        BannerKind.SUCCESS -> Triple(colors.primaryContainer, colors.onPrimaryContainer, WiseIcons.Check)
+        BannerKind.ERROR -> Triple(colors.errorContainer, colors.onErrorContainer, WiseIcons.Info)
     }
 
-    val tint = if (banner.kind == BannerKind.INFO) WiseTeal else contentColor
+    val tint = if (banner.kind == BannerKind.INFO) colors.primary else contentColor
 
     Surface(
         modifier = modifier.fillMaxWidth(),
