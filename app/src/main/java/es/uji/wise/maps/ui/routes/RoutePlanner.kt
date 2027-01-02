@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -15,7 +14,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.*
 import es.uji.wise.maps.R
 import es.uji.wise.maps.ui.components.*
@@ -118,13 +116,6 @@ internal fun RoutePlanner(
         WiseButton(if (state.isCalculating) "Calculando…" else "Calcular ruta", R.drawable.ic_navigation,
             Modifier.heightIn(min = 56.dp), enabled = !state.isCalculating && issue == null, onClick = calculate)
         if (state.isCalculating) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (BuildConfig.DEBUG) ScenarioPanel("Simulador de estados", listOf(
-            "Origen = destino" to "El origen y el destino no pueden ser el mismo lugar.",
-            "Sin lugares" to "Añade dos lugares para planificar tu ruta.",
-            "Sin transporte" to "Elige un medio de transporte para continuar.",
-            "Servidor caído" to "El servicio de rutas no está disponible. Inténtalo más tarde.",
-            "Sin trayecto posible" to "No hay conexión para el modo de transporte seleccionado."
-        ))
     }
 }
 
@@ -228,35 +219,6 @@ private fun RoutePreview(start: PlaceOfInterest, end: PlaceOfInterest) {
                 modifier = Modifier.fillMaxSize())
             Tag("En línea recta · $distance", Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 8.dp),
                 colors.surface, colors.onSurface, R.drawable.ic_pin_drop)
-        }
-    }
-}
-
-@Composable
-internal fun ScenarioPanel(title: String, scenarios: List<Pair<String, String>>) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    val colors = MaterialTheme.colorScheme
-    WiseCard(color = colors.surfaceContainerLow) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable { open = !open },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Symbol(R.drawable.ic_troubleshoot, color = colors.secondary)
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Symbol(R.drawable.ic_keyboard_arrow_down)
-        }
-        if (open) {
-            Text("Prueba los avisos sin modificar los datos.", style = MaterialTheme.typography.bodySmall)
-            scenarios.chunked(2).forEachIndexed { row, entries ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entries.forEachIndexed { column, (name, _) ->
-                        Surface(onClick = { selected = row * 2 + column }, modifier = Modifier.weight(1f),
-                            shape = MaterialTheme.shapes.small) {
-                            Text(name, Modifier.padding(14.dp), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
-            selected?.let { StatusBannerCard(StatusBanner(scenarios[it].second, BannerKind.INFO), { selected = null }) }
         }
     }
 }

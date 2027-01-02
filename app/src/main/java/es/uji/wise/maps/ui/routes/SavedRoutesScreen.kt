@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.BuildConfig
 import es.uji.wise.maps.model.*
 import es.uji.wise.maps.R
 import es.uji.wise.maps.ui.components.*
@@ -89,14 +88,6 @@ internal fun SavedRoutesScreen(
                 Symbol(R.drawable.ic_refresh)
                 Text(" Actualizar rutas")
             }
-        }
-        if (BuildConfig.DEBUG) item {
-            ScenarioPanel("Simulador de estados especiales", listOf(
-                "Lista vacía" to "Todavía no tienes rutas guardadas.",
-                "Sin favoritas" to "Marca una ruta con la estrella para verla en Favoritas.",
-                "Ruta duplicada" to "Esta ruta ya está guardada.",
-                "Sin conexión" to "No se pudieron consultar las rutas guardadas."
-            ))
         }
     }
 }
