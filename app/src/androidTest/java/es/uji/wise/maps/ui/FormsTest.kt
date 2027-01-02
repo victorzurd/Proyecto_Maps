@@ -8,12 +8,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.ui.auth.AuthScreen
 import es.uji.wise.maps.ui.auth.AuthUiState
 import es.uji.wise.maps.ui.map.MapScreen
 import es.uji.wise.maps.ui.places.PlaceEntryMode
 import es.uji.wise.maps.ui.places.PlacesUiState
 import es.uji.wise.maps.ui.theme.WiseMapsTheme
+import es.uji.wise.maps.ui.vehicles.VehicleEditDraft
 import es.uji.wise.maps.ui.vehicles.VehicleEditor
 import es.uji.wise.maps.ui.vehicles.VehiclesUiState
 import org.junit.Assert.assertTrue
@@ -37,6 +39,7 @@ class FormsTest {
                 }
             }
         }
+        compose.onNodeWithText("Recordar sesión").assertDoesNotExist()
         compose.onNodeWithText("Crear cuenta").performClick()
         compose.onNodeWithText("Nombre completo").assertExists()
         compose.onNodeWithContentDescription("ejemplo@wise.com").performTextInput("prueba@wise.com")
@@ -78,11 +81,33 @@ class FormsTest {
                 }
             }
         }
+        for (type in listOf("Coche", "Bicicleta", "Senderismo")) {
+            compose.onNodeWithText(type).assertIsEnabled().assertHasClickAction()
+        }
         compose.onNodeWithText("Electricidad").performScrollTo().performClick()
         val submit = compose.onNode(hasText("Añadir vehículo") and hasClickAction())
         submit.assertIsNotEnabled()
         compose.onNodeWithContentDescription("Ej. 16,8").performScrollTo().performTextReplacement("16,8")
         submit.performScrollTo().performClick()
         compose.runOnIdle { assertTrue(saved) }
+    }
+
+    @Test
+    fun editingTheDefaultVehicleShowsItsTypeWithoutLockedChoices() {
+        val bike = Vehicle("Urbana", "bicicleta")
+        val state = VehiclesUiState(editDraft = VehicleEditDraft(bike, bike.nombre, null, ""))
+        compose.setContent {
+            WiseMapsTheme {
+                Surface {
+                    VehicleEditor(state, Modifier, isDefault = true, onType = {}, onName = {},
+                        onEnergy = {}, onConsumption = {}, onSubmit = {}, onCancel = {}, onDismiss = {})
+                }
+            }
+        }
+        compose.onNodeWithText("Bicicleta").assertHasNoClickAction()
+        compose.onNodeWithText("Coche").assertDoesNotExist()
+        compose.onNodeWithText("Senderismo").assertDoesNotExist()
+        compose.onNode(isToggleable()).assertDoesNotExist()
+        compose.onNodeWithText("Guardar cambios").assertIsEnabled()
     }
 }

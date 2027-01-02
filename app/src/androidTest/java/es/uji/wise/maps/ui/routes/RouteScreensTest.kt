@@ -4,6 +4,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import es.uji.wise.maps.model.CostUnit
+import es.uji.wise.maps.model.MobilityMode
 import es.uji.wise.maps.model.Route
 import es.uji.wise.maps.model.RouteCoordinate
 import es.uji.wise.maps.model.RouteCost
@@ -41,6 +42,41 @@ class RouteScreensTest {
         compose.onNodeWithText("1,98 €").assertIsDisplayed()
         compose.onNodeWithText("Ver ruta", substring = true).performClick()
         compose.runOnIdle { assertEquals(route.savedKey(), selected) }
+    }
+
+    @Test
+    fun savedRouteWithoutCostShowsOnlyDistanceAndTime() {
+        compose.setContent {
+            WiseMapsTheme {
+                Surface {
+                    SavedRoutesScreen(RouteUiState(savedRoutes = listOf(route.copy(coste = null))),
+                        {}, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("74,8 km").assertExists()
+        compose.onNodeWithText("52 min").assertExists()
+        compose.onNodeWithText("Coste est.").assertDoesNotExist()
+        compose.onNodeWithText("—").assertDoesNotExist()
+    }
+
+    @Test
+    fun calculatedRouteWithoutCostStillOffersOtherTransport() {
+        var selected: MobilityMode? = null
+        compose.setContent {
+            WiseMapsTheme {
+                Surface {
+                    RouteDetail(route.copy(coste = null), emptyList(), fromLibrary = false, saved = true,
+                        banner = null, onDismiss = {}, onBack = {}, onSave = {}, onFavorite = {},
+                        onDelete = {}, onAdjust = {}, onTransport = { mode, _ -> selected = mode })
+                }
+            }
+        }
+        compose.onNodeWithText("Coste", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Ruta guardada", substring = true).assertHasNoClickAction()
+        compose.onNodeWithText("Guardar en Mis rutas", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Bicicleta").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(MobilityMode.BICICLETA, selected) }
     }
 
     @Test

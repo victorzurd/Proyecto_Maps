@@ -118,8 +118,11 @@ private fun LibraryCard(route: Route, open: () -> Unit, favorite: () -> Unit, de
         Row(Modifier.fillMaxWidth().background(colors.surfaceContainerLow, MaterialTheme.shapes.small).padding(vertical = 10.dp)) {
             Stat("Distancia", route.distance)
             Stat("Tiempo", formatDuration(route.duracionMin))
-            Stat(if (cost?.unidad == CostUnit.KCAL) "Esfuerzo" else "Coste est.",
-                cost?.let(::formatCost) ?: "—", if (cost?.unidad == CostUnit.KCAL) colors.tertiary else colors.primary)
+            if (cost != null) {
+                val kcal = cost.unidad == CostUnit.KCAL
+                Stat(if (kcal) "Esfuerzo" else "Coste est.", formatCost(cost),
+                    if (kcal) colors.tertiary else colors.primary)
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Symbol(R.drawable.ic_history, 16.dp, colors.onSurfaceVariant)

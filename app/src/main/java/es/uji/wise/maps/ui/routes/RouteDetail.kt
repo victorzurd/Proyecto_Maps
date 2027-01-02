@@ -67,8 +67,8 @@ internal fun RouteDetail(
         }
         banner?.let { StatusBannerCard(it, onDismiss) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tag(if (fromLibrary) "●  Ruta guardada · ${route.title}" else "●  Ruta calculada · ${route.title}",
-                Modifier.weight(1f, fill = false))
+            Tag(if (saved) "Ruta guardada · ${route.title}" else "●  Ruta calculada · ${route.title}",
+                Modifier.weight(1f, fill = false), icon = if (saved) R.drawable.ic_bookmark_fill else null)
             if (route.ordenAlta > 0) Text("#RT-${route.ordenAlta}", style = MaterialTheme.typography.labelSmall,
                 color = colors.secondary)
         }
@@ -79,7 +79,7 @@ internal fun RouteDetail(
                 MetricBox(R.drawable.ic_speed, "Distancia total", route.distance)
                 MetricBox(R.drawable.ic_timer, "Tiempo est.", formatDuration(route.duracionMin))
             }
-            CostPanel(route, vehicle, vehicles, fromLibrary, onTransport)
+            TransportAndCostPanel(route, vehicle, vehicles, fromLibrary, onTransport)
             if (fromLibrary) InfoPanel("Los valores corresponden al momento en que guardaste esta ruta.")
         }
         Text("CONFIGURACIÓN DEL TRAYECTO", Modifier.padding(top = 8.dp), color = colors.secondary,
@@ -130,10 +130,12 @@ internal fun RouteDetail(
                 Text(" Eliminar ruta", color = colors.error)
             }
         } else {
-            OutlinedButton({ confirm = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saved,
-                shape = MaterialTheme.shapes.medium) {
-                Symbol(if (saved) R.drawable.ic_bookmark_fill else R.drawable.ic_bookmark_add)
-                Text(if (saved) "  Ruta guardada" else "  Guardar en Mis rutas")
+            if (!saved) {
+                OutlinedButton({ confirm = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.medium) {
+                    Symbol(R.drawable.ic_bookmark_add)
+                    Text("  Guardar en Mis rutas")
+                }
             }
             WiseButton("Ajustar puntos o planificador", R.drawable.ic_tune, secondary = true, onClick = onAdjust)
         }
@@ -203,25 +205,31 @@ private fun RowScope.MetricBox(icon: Int, label: String, value: String) {
 }
 
 @Composable
-private fun CostPanel(
+private fun TransportAndCostPanel(
     route: Route, vehicle: Vehicle?, vehicles: List<Vehicle>, fromLibrary: Boolean,
     onTransport: (MobilityMode, String?) -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     val cost = route.coste
+    if (fromLibrary && cost == null) return
+    val colors = MaterialTheme.colorScheme
     val kcal = cost?.unidad == CostUnit.KCAL
+    val (icon, title) = when {
+        cost == null -> R.drawable.ic_swap_horiz to "Cambiar transporte"
+        kcal -> R.drawable.ic_ecg_heart to "Gasto calórico"
+        else -> R.drawable.ic_euro to "Coste estimado del trayecto"
+    }
     Column(Modifier.fillMaxWidth().background(colors.surfaceContainerLow, MaterialTheme.shapes.medium).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Symbol(if (kcal) R.drawable.ic_ecg_heart else R.drawable.ic_euro, color = colors.primary)
-            Text(if (kcal) "Gasto calórico" else "Coste estimado del trayecto",
-                style = MaterialTheme.typography.titleSmall)
+            Symbol(icon, color = colors.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall)
         }
         if (!fromLibrary) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Tag(route.transport, Modifier.align(Alignment.CenterVertically), colors.primary, colors.onPrimary, route.modeIcon)
                 vehicles.filter { it.nombre != route.vehiculo }.forEach { v ->
-                    FilterPill(v.nombre, false, v.icon) { v.mode?.let { onTransport(it, v.nombre) } }
+                    val mode = v.mode ?: return@forEach
+                    FilterPill(v.nombre, false, v.icon) { onTransport(mode, v.nombre) }
                 }
                 listOf(MobilityMode.BICICLETA, MobilityMode.A_PIE).filter { it.valor != route.movilidad }.forEach { mode ->
                     FilterPill(mode.valor.replaceFirstChar { it.uppercase() }, false, mode.icon) { onTransport(mode, null) }
@@ -230,10 +238,7 @@ private fun CostPanel(
             Text("Al elegir otro transporte se recalculará la ruta.", style = MaterialTheme.typography.labelSmall,
                 color = colors.secondary)
         }
-        if (cost == null) {
-            Text("Coste no disponible para este trayecto.", style = MaterialTheme.typography.bodyMedium)
-            return@Column
-        }
+        if (cost == null) return@Column
         WiseCard(padding = 12.dp, spacing = 6.dp) {
             Text(if (kcal) "Esfuerzo estimado" else "Coste estimado total",
                 style = MaterialTheme.typography.bodyMedium, color = colors.secondary)

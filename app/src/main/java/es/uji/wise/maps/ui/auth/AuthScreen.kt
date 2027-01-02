@@ -140,11 +140,7 @@ fun AuthScreen(
                             style = MaterialTheme.typography.bodySmall, color = colors.primary)
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Checkbox(true, onCheckedChange = null, enabled = false,
-                            colors = CheckboxDefaults.colors(disabledCheckedColor = colors.primary))
-                        Text("Recordar sesión", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant)
+                    Box(Modifier.align(Alignment.End)) {
                         GpsStatus()
                     }
                 }

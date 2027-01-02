@@ -47,23 +47,25 @@ internal fun VehicleEditor(
             }
             VehicleHero(if (editing) "Edición de vehículo" else "Añadir vehículo",
                 if (editing) R.drawable.ic_edit_road else R.drawable.ic_directions_car,
+                subtitle = draft?.vehicle?.let {
+                    if (it.mode == MobilityMode.A_PIE) "Senderismo" else it.tipo.replaceFirstChar { c -> c.uppercase() }
+                },
                 id = draft?.vehicle?.ordenAlta)
         }
         state.banner?.let { StatusBannerCard(it, onDismiss) }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!editing) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle("Tipo de transporte") {
-                Text(if (editing) "Tipo registrado" else "Selección obligatoria",
-                    style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                Text("Selección obligatoria", style = MaterialTheme.typography.labelSmall, color = colors.primary)
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModeTile("Coche", "Combustible o eléctrico", R.drawable.ic_directions_car,
-                    type == "coche", !editing) { onType("coche") }
-                ModeTile("Bicicleta", "Gasto en kcal", R.drawable.ic_pedal_bike, type == "bicicleta", !editing) {
+                    type == "coche") { onType("coche") }
+                ModeTile("Bicicleta", "Gasto en kcal", R.drawable.ic_pedal_bike, type == "bicicleta") {
                     onType("bicicleta")
                 }
             }
             Row {
-                ModeTile("Senderismo", "A pie · Gasto en kcal", R.drawable.ic_hiking, type == "a pie", !editing,
+                ModeTile("Senderismo", "A pie · Gasto en kcal", R.drawable.ic_hiking, type == "a pie",
                     horizontal = true) { onType("a pie") }
             }
         }
@@ -111,7 +113,7 @@ internal fun VehicleEditor(
                         else "Seleccionar automáticamente al abrir el planificador.",
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Switch(makeDefault, { makeDefault = it }, enabled = !isDefault)
+                if (!isDefault) Switch(makeDefault, { makeDefault = it })
             }
             if (makeDefault) {
                 Tag("Prioritario en el planificador", icon = R.drawable.ic_route)
@@ -130,17 +132,16 @@ internal fun VehicleEditor(
 
 @Composable
 private fun RowScope.ModeTile(
-    title: String, description: String, icon: Int, selected: Boolean, enabled: Boolean,
+    title: String, description: String, icon: Int, selected: Boolean,
     horizontal: Boolean = false, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f),
+    Surface(onClick = onClick, modifier = Modifier.weight(1f),
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         shape = MaterialTheme.shapes.medium, shadowElevation = 1.dp) {
         val labels: @Composable () -> Unit = {
             Column {
-                Text(title, style = MaterialTheme.typography.titleSmall,
-                    color = if (selected || enabled) colors.onSurface else colors.secondary)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = colors.secondary)
             }
         }
