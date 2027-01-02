@@ -55,13 +55,9 @@ internal fun VehicleEditor(
                 Text(if (editing) "Tipo registrado" else "Selección obligatoria",
                     style = MaterialTheme.typography.labelSmall, color = colors.primary)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModeTile("Coche", "Combustible o eléctrico", R.drawable.ic_directions_car,
                     type == "coche", !editing) { onType("coche") }
-                ModeTile("Moto", "No disponible", R.drawable.ic_two_wheeler, false, false) {}
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeTile("Furgoneta / Camper", "No disponible", R.drawable.ic_airport_shuttle, false, false) {}
                 ModeTile("Bicicleta", "Gasto en kcal", R.drawable.ic_pedal_bike, type == "bicicleta", !editing) {
                     onType("bicicleta")
                 }
@@ -101,13 +97,6 @@ internal fun VehicleEditor(
                     Symbol(R.drawable.ic_eco, 16.dp, colors.primary)
                     Text(if (invalid) "Introduce un número mayor que 0." else "Necesario para calcular el coste de la ruta.",
                         style = MaterialTheme.typography.bodySmall, color = if (invalid) colors.error else colors.onSurfaceVariant)
-                }
-            }
-            WiseCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconTile(R.drawable.ic_airline_seat_recline_normal, 40.dp, false)
-                    Text("Plazas disponibles", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Tag("No disponible", color = colors.surfaceContainer, ink = colors.secondary)
                 }
             }
         } else {
@@ -163,7 +152,7 @@ private fun RowScope.ModeTile(
                 if (selected) Symbol(R.drawable.ic_check_circle_fill, color = colors.primary)
             }
         } else {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxHeight().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     IconTile(icon, 36.dp, selected)
                     if (selected) Symbol(R.drawable.ic_check_circle_fill, color = colors.primary)
