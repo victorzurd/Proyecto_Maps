@@ -211,7 +211,7 @@ private fun ActiveSessionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Image(painterResource(R.drawable.wise_avatar), null, Modifier.size(52.dp).clip(CircleShape))
+                ProfileIcon(52.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(userName ?: "Usuario Wise Maps", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
                     Text(email, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

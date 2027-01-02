@@ -60,8 +60,7 @@ private fun WiseHeader(destination: WiseDestination, email: String, onProfile: (
             Box {
                 Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable { open = true },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.wise_avatar), "Menú de perfil",
-                        Modifier.size(40.dp).clip(CircleShape).border(2.dp, colors.primary.copy(alpha = .18f), CircleShape))
+                    ProfileIcon(40.dp, "Menú de perfil")
                     Symbol(R.drawable.ic_keyboard_arrow_down, color = colors.secondary)
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

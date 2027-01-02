@@ -214,9 +214,8 @@ private fun CostPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Symbol(if (kcal) R.drawable.ic_ecg_heart else R.drawable.ic_euro, color = colors.primary)
-            Text(if (kcal) "Gasto calórico" else "Coste estimado del trayecto", Modifier.weight(1f),
+            Text(if (kcal) "Gasto calórico" else "Coste estimado del trayecto",
                 style = MaterialTheme.typography.titleSmall)
-            Tag(if (kcal) "HU-15" else "HU-14")
         }
         if (!fromLibrary) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

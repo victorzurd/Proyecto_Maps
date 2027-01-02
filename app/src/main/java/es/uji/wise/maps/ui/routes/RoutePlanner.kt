@@ -48,7 +48,7 @@ internal fun RoutePlanner(
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Tag("●  HU-13 · NUEVA RUTA", color = colors.secondaryContainer, ink = colors.secondary)
+                Tag("●  NUEVA RUTA", color = colors.secondaryContainer, ink = colors.secondary)
                 GpsStatus()
             }
             Text("Planificar ruta", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -118,7 +118,7 @@ internal fun RoutePlanner(
         WiseButton(if (state.isCalculating) "Calculando…" else "Calcular ruta", R.drawable.ic_navigation,
             Modifier.heightIn(min = 56.dp), enabled = !state.isCalculating && issue == null, onClick = calculate)
         if (state.isCalculating) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (BuildConfig.DEBUG) ScenarioPanel("Simulador de estados HU-13", listOf(
+        if (BuildConfig.DEBUG) ScenarioPanel("Simulador de estados", listOf(
             "Origen = destino" to "El origen y el destino no pueden ser el mismo lugar.",
             "Sin lugares" to "Añade dos lugares para planificar tu ruta.",
             "Sin transporte" to "Elige un medio de transporte para continuar.",

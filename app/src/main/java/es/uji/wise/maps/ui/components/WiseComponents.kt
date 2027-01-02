@@ -38,6 +38,17 @@ fun Symbol(@DrawableRes id: Int, size: Dp = 20.dp, color: Color = LocalContentCo
 }
 
 @Composable
+internal fun ProfileIcon(size: Dp, label: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(size).background(colors.primaryContainer, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Symbol(R.drawable.ic_person_fill, size * 0.6f, colors.onPrimaryContainer, label)
+    }
+}
+
+@Composable
 fun ActionIcon(@DrawableRes icon: Int, label: String, color: Color = MaterialTheme.colorScheme.secondary,
                onClick: () -> Unit) {
     IconButton(onClick = onClick) { Symbol(icon, color = color, label = label) }
