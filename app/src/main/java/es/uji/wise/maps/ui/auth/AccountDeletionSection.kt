@@ -11,7 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -24,7 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.ui.theme.WiseIcons
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.Symbol
 
 @Composable
 internal fun AccountDeletionSection(email: String, deleting: Boolean, onDecision: (Boolean) -> Unit) {
@@ -68,7 +68,7 @@ internal fun AccountDeletionSection(email: String, deleting: Boolean, onDecision
         }
         AlertDialog(
             onDismissRequest = { decide(false) },
-            icon = { Icon(WiseIcons.Info, contentDescription = null, tint = colors.error) },
+            icon = { Symbol(R.drawable.ic_info, color = colors.error) },
             title = { Text("¿Eliminar tu cuenta?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

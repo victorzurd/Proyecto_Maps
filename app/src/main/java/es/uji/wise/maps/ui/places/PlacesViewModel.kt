@@ -121,8 +121,7 @@ class PlacesViewModel(
                 latitudeInput = formatCoordinate(lat),
                 longitudeInput = formatCoordinate(lon),
                 selectedLat = lat,
-                selectedLon = lon,
-                focusedPlace = null
+                selectedLon = lon
             )
         }
     }
@@ -230,7 +229,7 @@ class PlacesViewModel(
                 it.copy(
                     places = emptyList(),
                     banner = StatusBanner(
-                        message = "Inicia sesión en la pestaña Cuenta para consultar tus lugares guardados.",
+                        message = "Inicia sesión en la pestaña Perfil para consultar tus lugares guardados.",
                         kind = BannerKind.INFO
                     )
                 )

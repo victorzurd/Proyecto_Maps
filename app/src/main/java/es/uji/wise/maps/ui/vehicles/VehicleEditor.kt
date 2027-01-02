@@ -2,32 +2,18 @@ package es.uji.wise.maps.ui.vehicles
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.R
-import es.uji.wise.maps.ui.components.*
-
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
-import es.uji.wise.maps.model.Vehicle
+import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.model.MobilityMode
 import es.uji.wise.maps.model.TipoEnergia
-
-import androidx.compose.ui.platform.LocalFocusManager
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.*
 
 @Composable
 internal fun VehicleEditor(

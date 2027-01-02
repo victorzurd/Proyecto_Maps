@@ -18,8 +18,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import es.uji.wise.maps.R
 
-val WiseOrange = Color(0xFFA36700)
-
 private val WiseLightColorScheme = lightColorScheme(
     primary = Color(0xFF00685F),
     onPrimary = Color.White,

@@ -101,7 +101,7 @@ class AuthViewModel(
         _uiState.update {
             it.copy(
                 banner = StatusBanner(
-                    message = "Wise Maps almacena tu cuenta, lugares, vehículos y rutas únicamente de forma local en este dispositivo. Puedes eliminar tu cuenta y tus datos en cualquier momento desde Cuenta.",
+                    message = "Wise Maps almacena tu cuenta, lugares, vehículos y rutas únicamente de forma local en este dispositivo. Puedes eliminar tu cuenta y tus datos en cualquier momento desde Perfil.",
                     kind = BannerKind.INFO
                 )
             )

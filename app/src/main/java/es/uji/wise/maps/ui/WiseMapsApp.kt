@@ -1,31 +1,29 @@
 package es.uji.wise.maps.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.R
-import es.uji.wise.maps.ui.components.*
-
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.ViewModel
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import es.uji.wise.maps.R
 import es.uji.wise.maps.ui.auth.AuthScreen
 import es.uji.wise.maps.ui.auth.AuthViewModel
+import es.uji.wise.maps.ui.components.*
 import es.uji.wise.maps.ui.map.MapScreen
 import es.uji.wise.maps.ui.places.PlacesScreen
 import es.uji.wise.maps.ui.places.PlacesViewModel
@@ -33,8 +31,8 @@ import es.uji.wise.maps.ui.preferences.RoutePreferencesCard
 import es.uji.wise.maps.ui.preferences.RoutePreferencesViewModel
 import es.uji.wise.maps.ui.routes.RouteScreen
 import es.uji.wise.maps.ui.routes.RouteViewModel
-import es.uji.wise.maps.ui.vehicles.VehiclesScreen
 import es.uji.wise.maps.ui.vehicles.mode
+import es.uji.wise.maps.ui.vehicles.VehiclesScreen
 import es.uji.wise.maps.ui.vehicles.VehiclesViewModel
 
 enum class WiseDestination(val label: String, val icon: Int, val selectedIcon: Int = icon) {
@@ -117,6 +115,11 @@ private fun WiseNavigation(current: WiseDestination, wide: Boolean, navigate: (W
     }
 }
 
+// The screen ViewModels survive configuration changes. Reset drafts only when the account changes.
+private class BoundAccount : ViewModel() {
+    var email: String? = null
+}
+
 @Composable
 fun WiseMapsApp(
     appContainer: WiseAppContainer = WiseAppGraph.container
@@ -136,7 +139,11 @@ fun WiseMapsApp(
     val presentation by appContainer.presentation.collectAsStateWithLifecycle()
     val currentDestination = presentation.destination
 
-    LaunchedEffect(authState.activeSession?.email, isAuthenticated) {
+    val boundAccount = viewModel { BoundAccount() }
+    val sessionEmail = authState.activeSession?.email.takeIf { isAuthenticated }
+    LaunchedEffect(sessionEmail) {
+        if (boundAccount.email == sessionEmail) return@LaunchedEffect
+        boundAccount.email = sessionEmail
         appContainer.onSessionActiveChanged()
         appContainer.restoreAppState()
         placesViewModel.onSessionChanged(isAuthenticated)
@@ -173,7 +180,8 @@ fun WiseMapsApp(
     BackHandler(isAuthenticated && currentDestination != WiseDestination.PLACES) {
         navigate(WiseDestination.PLACES)
     }
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val width = LocalWindowInfo.current.containerSize.width
+    val wide = with(LocalDensity.current) { width.toDp() >= 600.dp }
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
         topBar = {
@@ -198,131 +206,134 @@ fun WiseMapsApp(
                 val contentModifier = Modifier.weight(1f).widthIn(max = if (visibleDestination == WiseDestination.ACCOUNT) 520.dp else 900.dp).fillMaxWidth()
 
                 when (visibleDestination) {
-                WiseDestination.ACCOUNT -> AuthScreen(
-                    uiState = authState,
-                    onSelectMode = authViewModel::selectMode,
-                    onNombreChange = authViewModel::onNombreChange,
-                    onEmailChange = authViewModel::onEmailChange,
-                    onPasswordChange = authViewModel::onPasswordChange,
-                    onTogglePasswordVisibility = authViewModel::togglePasswordVisibility,
-                    lastSave = presentation.lastSave,
-                    onTermsAcceptanceChange = authViewModel::onTermsAcceptanceChange,
-                    onRequestPasswordRecovery = authViewModel::requestPasswordRecovery,
-                    onSubmit = authViewModel::submit,
-                    onLogout = ::logout,
-                    onDeleteAccount = authViewModel::deleteAccount,
-                    onGoToMap = { appContainer.selectDestination(WiseDestination.MAP) },
-                    onDismissBanner = authViewModel::dismissBanner,
-                    onShowTermsInfo = authViewModel::showTermsInfo,
-                    modifier = contentModifier,
-                    preferencesContent = { email ->
-                        val preferencesViewModel: RoutePreferencesViewModel = viewModel(
-                            key = "route-preferences-$email",
-                            factory = appContainer.routePreferencesViewModelFactory
-                        )
-                        RoutePreferencesCard(preferencesViewModel)
-                    }
-                )
-
-                WiseDestination.MAP -> MapScreen(
-                    uiState = placesState,
-                    onEntryModeChange = placesViewModel::onEntryModeChange,
-                    onToponymChange = placesViewModel::onToponymChange,
-                    onSearchToponym = placesViewModel::searchToponym,
-                    onMapClick = placesViewModel::onMapCoordinateSelected,
-                    onPlaceNameChange = placesViewModel::onPlaceNameChange,
-                    onLatitudeChange = placesViewModel::onLatitudeChange,
-                    onLongitudeChange = placesViewModel::onLongitudeChange,
-                    onAddPlace = {
-                        placesViewModel.addPlace()
-                        if (placesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS) {
-                            appContainer.selectDestination(WiseDestination.PLACES)
+                    WiseDestination.ACCOUNT -> AuthScreen(
+                        uiState = authState,
+                        onSelectMode = authViewModel::selectMode,
+                        onNombreChange = authViewModel::onNombreChange,
+                        onEmailChange = authViewModel::onEmailChange,
+                        onPasswordChange = authViewModel::onPasswordChange,
+                        onTogglePasswordVisibility = authViewModel::togglePasswordVisibility,
+                        lastSave = presentation.lastSave,
+                        onTermsAcceptanceChange = authViewModel::onTermsAcceptanceChange,
+                        onRequestPasswordRecovery = authViewModel::requestPasswordRecovery,
+                        onSubmit = authViewModel::submit,
+                        onLogout = ::logout,
+                        onDeleteAccount = authViewModel::deleteAccount,
+                        onGoToMap = {
+                            placesViewModel.prepareForm()
+                            navigate(WiseDestination.MAP)
+                        },
+                        onDismissBanner = authViewModel::dismissBanner,
+                        onShowTermsInfo = authViewModel::showTermsInfo,
+                        modifier = contentModifier,
+                        preferencesContent = { email ->
+                            val preferencesViewModel: RoutePreferencesViewModel = viewModel(
+                                key = "route-preferences-$email",
+                                factory = appContainer.routePreferencesViewModelFactory
+                            )
+                            RoutePreferencesCard(preferencesViewModel)
                         }
-                    },
-                    onDismissBanner = placesViewModel::dismissBanner,
-                    modifier = contentModifier
-                )
+                    )
 
-                WiseDestination.ROUTES -> RouteScreen(
-                    uiState = routeState,
-                    places = placesState.places,
-                    onOriginSelected = routeViewModel::onOriginSelected,
-                    onDestinationSelected = routeViewModel::onDestinationSelected,
-                    onSwapPlaces = routeViewModel::swapPlaces,
-                    onMobilitySelected = routeViewModel::onMobilitySelected,
-                    onVehicleSelected = routeViewModel::onVehicleSelected,
-                    onCriterionSelected = routeViewModel::onCriterionSelected,
-                    onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
-                    onCalculateRoute = routeViewModel::calculateRoute,
-                    onSaveRoute = routeViewModel::saveCurrentRoute,
-                    onToggleSavedRouteFavorite = routeViewModel::toggleSavedRouteFavorite,
-                    onRefreshSavedRoutes = routeViewModel::refreshSavedRoutes,
-                    onSelectSavedRoute = routeViewModel::selectSavedRoute,
-                    onCloseSavedRoute = routeViewModel::closeSavedRoute,
-                    onRequestSavedRouteDeletion = routeViewModel::requestSavedRouteDeletion,
-                    onConfirmSavedRouteDeletion = routeViewModel::confirmSavedRouteDeletion,
-                    onCancelSavedRouteDeletion = routeViewModel::cancelSavedRouteDeletion,
-                    onDismissSavedRoutesBanner = routeViewModel::dismissSavedRoutesBanner,
-                    onGoToPlaces = { navigate(WiseDestination.PLACES) },
-                    onGoToVehicles = { navigate(WiseDestination.VEHICLES) },
-                    onDismissBanner = routeViewModel::dismissBanner,
-                    modifier = contentModifier
-                )
+                    WiseDestination.MAP -> MapScreen(
+                        uiState = placesState,
+                        onEntryModeChange = placesViewModel::onEntryModeChange,
+                        onToponymChange = placesViewModel::onToponymChange,
+                        onSearchToponym = placesViewModel::searchToponym,
+                        onMapClick = placesViewModel::onMapCoordinateSelected,
+                        onPlaceNameChange = placesViewModel::onPlaceNameChange,
+                        onLatitudeChange = placesViewModel::onLatitudeChange,
+                        onLongitudeChange = placesViewModel::onLongitudeChange,
+                        onAddPlace = {
+                            placesViewModel.addPlace()
+                            if (placesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS) {
+                                appContainer.selectDestination(WiseDestination.PLACES)
+                            }
+                        },
+                        onDismissBanner = placesViewModel::dismissBanner,
+                        modifier = contentModifier
+                    )
 
-                WiseDestination.PLACES -> PlacesScreen(
-                    uiState = placesState,
-                    onRefresh = { placesViewModel.refreshPlaces(silentIfNotLoggedIn = false) },
-                    onSelectPlaceOnMap = { place ->
-                        placesViewModel.focusPlace(place)
-                        appContainer.selectDestination(WiseDestination.MAP)
-                    },
-                    onToggleFavorite = placesViewModel::toggleFavorite,
-                    onRequestDelete = placesViewModel::requestPlaceDeletion,
-                    onConfirmDelete = placesViewModel::confirmPlaceDeletion,
-                    onCancelDelete = placesViewModel::cancelPlaceDeletion,
-                    onGoToMap = {
-                        placesViewModel.prepareForm()
-                        navigate(WiseDestination.MAP)
-                    },
-                    onDismissBanner = placesViewModel::dismissBanner,
-                    modifier = contentModifier
-                )
+                    WiseDestination.ROUTES -> RouteScreen(
+                        uiState = routeState,
+                        places = placesState.places,
+                        onOriginSelected = routeViewModel::onOriginSelected,
+                        onDestinationSelected = routeViewModel::onDestinationSelected,
+                        onSwapPlaces = routeViewModel::swapPlaces,
+                        onMobilitySelected = routeViewModel::onMobilitySelected,
+                        onVehicleSelected = routeViewModel::onVehicleSelected,
+                        onCriterionSelected = routeViewModel::onCriterionSelected,
+                        onUseDefaultPreferencesChanged = routeViewModel::onUseDefaultPreferencesChanged,
+                        onCalculateRoute = routeViewModel::calculateRoute,
+                        onSaveRoute = routeViewModel::saveCurrentRoute,
+                        onToggleSavedRouteFavorite = routeViewModel::toggleSavedRouteFavorite,
+                        onRefreshSavedRoutes = routeViewModel::refreshSavedRoutes,
+                        onSelectSavedRoute = routeViewModel::selectSavedRoute,
+                        onCloseSavedRoute = routeViewModel::closeSavedRoute,
+                        onRequestSavedRouteDeletion = routeViewModel::requestSavedRouteDeletion,
+                        onConfirmSavedRouteDeletion = routeViewModel::confirmSavedRouteDeletion,
+                        onCancelSavedRouteDeletion = routeViewModel::cancelSavedRouteDeletion,
+                        onDismissSavedRoutesBanner = routeViewModel::dismissSavedRoutesBanner,
+                        onGoToPlaces = { navigate(WiseDestination.PLACES) },
+                        onGoToVehicles = { navigate(WiseDestination.VEHICLES) },
+                        onDismissBanner = routeViewModel::dismissBanner,
+                        modifier = contentModifier
+                    )
 
-                WiseDestination.VEHICLES -> VehiclesScreen(
-                    uiState = vehiclesState,
-                    activeName = if (routeState.useDefaultPreferences) routeState.defaultMobility
-                        else routeState.vehicleName ?: routeState.activeMode?.valor,
-                    onNameChange = vehiclesViewModel::onNameChange,
-                    onTipoChange = vehiclesViewModel::onTipoChange,
-                    onTipoEnergiaChange = vehiclesViewModel::onTipoEnergiaChange,
-                    onConsumoChange = vehiclesViewModel::onConsumoChange,
-                    onStartEditing = vehiclesViewModel::startEditing,
-                    onEditDraftChange = vehiclesViewModel::changeEditDraft,
-                    onCancelEditing = vehiclesViewModel::cancelEditing,
-                    onSubmit = { makeDefault ->
-                        val draft = vehiclesState.editDraft
-                        val name = draft?.name ?: vehiclesState.nameInput
-                        if (draft != null) vehiclesViewModel.saveEdit() else vehiclesViewModel.addVehicle()
-                        val saved = vehiclesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS
-                        if (saved && makeDefault) vehiclesViewModel.selectDefaultMobility(name)
-                        if (saved) routeViewModel.refreshPreferences()
-                        saved
-                    },
-                    onUseForRoute = { vehicle ->
-                        navigate(WiseDestination.ROUTES)
-                        routeViewModel.onUseDefaultPreferencesChanged(false)
-                        vehicle.mode?.let(routeViewModel::onMobilitySelected)
-                        routeViewModel.onVehicleSelected(vehicle.nombre)
-                    },
-                    onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
-                    onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
-                    onDismissBanner = vehiclesViewModel::dismissBanner,
-                    onRequestDelete = vehiclesViewModel::requestVehicleDeletion,
-                    onConfirmDelete = vehiclesViewModel::confirmVehicleDeletion,
-                    onCancelDelete = vehiclesViewModel::cancelVehicleDeletion,
-                    onToggleFavorite = vehiclesViewModel::toggleFavorite,
-                    modifier = contentModifier
-                )
+                    WiseDestination.PLACES -> PlacesScreen(
+                        uiState = placesState,
+                        onRefresh = { placesViewModel.refreshPlaces(silentIfNotLoggedIn = false) },
+                        onSelectPlaceOnMap = { place ->
+                            placesViewModel.focusPlace(place)
+                            appContainer.selectDestination(WiseDestination.MAP)
+                        },
+                        onToggleFavorite = placesViewModel::toggleFavorite,
+                        onRequestDelete = placesViewModel::requestPlaceDeletion,
+                        onConfirmDelete = placesViewModel::confirmPlaceDeletion,
+                        onCancelDelete = placesViewModel::cancelPlaceDeletion,
+                        onGoToMap = {
+                            placesViewModel.prepareForm()
+                            navigate(WiseDestination.MAP)
+                        },
+                        onDismissBanner = placesViewModel::dismissBanner,
+                        modifier = contentModifier
+                    )
+
+                    WiseDestination.VEHICLES -> VehiclesScreen(
+                        uiState = vehiclesState,
+                        activeName = if (routeState.useDefaultPreferences) routeState.defaultMobility
+                            else routeState.vehicleName ?: routeState.activeMode?.valor,
+                        onNameChange = vehiclesViewModel::onNameChange,
+                        onTipoChange = vehiclesViewModel::onTipoChange,
+                        onTipoEnergiaChange = vehiclesViewModel::onTipoEnergiaChange,
+                        onConsumoChange = vehiclesViewModel::onConsumoChange,
+                        onStartEditing = vehiclesViewModel::startEditing,
+                        onEditDraftChange = vehiclesViewModel::changeEditDraft,
+                        onCancelEditing = vehiclesViewModel::cancelEditing,
+                        onSubmit = { makeDefault ->
+                            val draft = vehiclesState.editDraft
+                            val name = draft?.name ?: vehiclesState.nameInput
+                            if (draft != null) vehiclesViewModel.saveEdit() else vehiclesViewModel.addVehicle()
+                            val saved = vehiclesViewModel.uiState.value.banner?.kind == BannerKind.SUCCESS
+                            if (saved && makeDefault) vehiclesViewModel.selectDefaultMobility(name)
+                            if (saved) routeViewModel.refreshPreferences()
+                            saved
+                        },
+                        onUseForRoute = { vehicle ->
+                            navigate(WiseDestination.ROUTES)
+                            routeViewModel.onUseDefaultPreferencesChanged(false)
+                            vehicle.mode?.let(routeViewModel::onMobilitySelected)
+                            routeViewModel.onVehicleSelected(vehicle.nombre)
+                        },
+                        onRefresh = { vehiclesViewModel.refreshVehicles(silentIfNotLoggedIn = false) },
+                        onGoToAccount = { appContainer.selectDestination(WiseDestination.ACCOUNT) },
+                        onDismissBanner = vehiclesViewModel::dismissBanner,
+                        onRequestDelete = vehiclesViewModel::requestVehicleDeletion,
+                        onConfirmDelete = vehiclesViewModel::confirmVehicleDeletion,
+                        onCancelDelete = vehiclesViewModel::cancelVehicleDeletion,
+                        onToggleFavorite = vehiclesViewModel::toggleFavorite,
+                        modifier = contentModifier
+                    )
                 }
             }
         }

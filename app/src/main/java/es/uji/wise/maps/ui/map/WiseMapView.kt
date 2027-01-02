@@ -73,8 +73,6 @@ private const val MAP_STYLE_LIGHT_URL = "https://tiles.openfreemap.org/styles/li
 private const val MAP_STYLE_DARK_URL = "https://tiles.openfreemap.org/styles/dark"
 private const val SAVED_PLACES_SOURCE_ID = "wise-saved-places-source"
 private const val SAVED_PLACES_LAYER_ID = "wise-saved-places-layer"
-private const val SELECTED_POINT_SOURCE_ID = "wise-selected-point-source"
-private const val SELECTED_POINT_LAYER_ID = "wise-selected-point-layer"
 private const val ROUTE_SOURCE_ID = "wise-route-source"
 private const val ROUTE_LAYER_ID = "wise-route-layer"
 
@@ -93,12 +91,12 @@ fun WiseMapView(
     selectedLon: Double?,
     focusedPlace: PlaceOfInterest?,
     onMapClick: (lat: Double, lon: Double) -> Unit,
+    modifier: Modifier = Modifier,
     route: Route? = null,
     overview: Boolean = false,
     preview: Boolean = false,
     showZoom: Boolean = true,
-    recenter: Int = 0,
-    modifier: Modifier = Modifier
+    recenter: Int = 0
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -186,7 +184,7 @@ fun WiseMapView(
         }
     }
 
-    LaunchedEffect(map, styleLoaded, places, selectedLat, selectedLon, route, preview) {
+    LaunchedEffect(map, styleLoaded, places, route, preview) {
         val readyMap = map ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
         val style = readyMap.style ?: return@LaunchedEffect
@@ -211,7 +209,7 @@ fun WiseMapView(
             style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, routeCollection))
             style.addLayer(
                 LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                    lineColor(AndroidColor.parseColor("#008378")),
+                    lineColor(0xFF008378.toInt()),
                     lineWidth(5f),
                     lineOpacity(0.9f)
                 )
@@ -229,7 +227,7 @@ fun WiseMapView(
             style.addSource(GeoJsonSource(SAVED_PLACES_SOURCE_ID, savedCollection))
             style.addLayer(
                 CircleLayer(SAVED_PLACES_LAYER_ID, SAVED_PLACES_SOURCE_ID).withProperties(
-                    circleColor(AndroidColor.parseColor("#00685F")),
+                    circleColor(0xFF00685F.toInt()),
                     circleRadius(8f),
                     circleStrokeColor(AndroidColor.WHITE),
                     circleStrokeWidth(2.5f)
@@ -237,27 +235,6 @@ fun WiseMapView(
             )
         } else {
             savedSource.setGeoJson(savedCollection)
-        }
-
-        val selectedFeatures = if (selectedLat != null && selectedLon != null) {
-            listOf(Feature.fromGeometry(Point.fromLngLat(selectedLon, selectedLat)))
-        } else {
-            emptyList()
-        }
-        val selectedCollection = FeatureCollection.fromFeatures(selectedFeatures)
-        val selectedSource = style.getSourceAs<GeoJsonSource>(SELECTED_POINT_SOURCE_ID)
-        if (selectedSource == null) {
-            style.addSource(GeoJsonSource(SELECTED_POINT_SOURCE_ID, selectedCollection))
-            style.addLayer(
-                CircleLayer(SELECTED_POINT_LAYER_ID, SELECTED_POINT_SOURCE_ID).withProperties(
-                    circleColor(AndroidColor.parseColor("#008378")),
-                    circleRadius(9.5f),
-                    circleStrokeColor(AndroidColor.parseColor("#FFFFFF")),
-                    circleStrokeWidth(3f)
-                )
-            )
-        } else {
-            selectedSource.setGeoJson(selectedCollection)
         }
     }
 
@@ -291,11 +268,13 @@ fun WiseMapView(
         val readyMap = map
         if (readyMap != null && styleLoaded) {
             when {
-                preview && places.size == 2 -> MapEndpoints(
+                selectedLat != null && selectedLon != null ->
+                    MapMarkers(readyMap, LatLng(selectedLat, selectedLon))
+                preview && places.size == 2 -> MapMarkers(
                     readyMap, LatLng(places.first().latitud, places.first().longitud),
                     LatLng(places.last().latitud, places.last().longitud), true
                 )
-                route != null && route.trayecto.size >= 2 -> MapEndpoints(
+                route != null && route.trayecto.size >= 2 -> MapMarkers(
                     readyMap, route.trayecto.first().let { LatLng(it.latitude, it.longitude) },
                     route.trayecto.last().let { LatLng(it.latitude, it.longitude) }, false
                 )
@@ -344,14 +323,14 @@ private fun MapControlButton(
 
 // Keep labels and the straight-line preview aligned with the actual MapLibre camera.
 @Composable
-private fun MapEndpoints(map: MapLibreMap, origin: LatLng, destination: LatLng, preview: Boolean) {
+private fun MapMarkers(map: MapLibreMap, origin: LatLng, destination: LatLng? = null, preview: Boolean = false) {
     var a by remember { mutableStateOf(Offset.Zero) }
     var b by remember { mutableStateOf(Offset.Zero) }
     DisposableEffect(map, origin, destination) {
         fun project(point: LatLng) = map.projection.toScreenLocation(point).let { Offset(it.x, it.y) }
         fun update() {
             a = project(origin)
-            b = project(destination)
+            if (destination != null) b = project(destination)
         }
         val moving = MapLibreMap.OnCameraMoveListener { update() }
         val idle = MapLibreMap.OnCameraIdleListener { update() }
@@ -362,6 +341,16 @@ private fun MapEndpoints(map: MapLibreMap, origin: LatLng, destination: LatLng, 
             map.removeOnCameraMoveListener(moving)
             map.removeOnCameraIdleListener(idle)
         }
+    }
+    if (destination == null) {
+        Surface(modifier = Modifier.offset {
+            IntOffset(a.x.roundToInt() - 18.dp.roundToPx(), a.y.roundToInt() - 18.dp.roundToPx())
+        }.size(36.dp), shape = CircleShape, shadowElevation = 5.dp, color = Color(0xFF00685F)) {
+            Box(contentAlignment = Alignment.Center) {
+                Symbol(R.drawable.ic_location_on_fill, 22.dp, Color.White, "Ubicación seleccionada")
+            }
+        }
+        return
     }
     if (preview) Canvas(Modifier.fillMaxSize()) {
         drawLine(Color(0xFF008378), a, b, strokeWidth = 3.dp.toPx(),

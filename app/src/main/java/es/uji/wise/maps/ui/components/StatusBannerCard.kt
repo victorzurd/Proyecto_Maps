@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -14,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.ui.theme.WiseIcons
+import es.uji.wise.maps.R
 
 enum class BannerKind {
     INFO,
@@ -35,9 +34,9 @@ fun StatusBannerCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val (containerColor, contentColor, icon) = when (banner.kind) {
-        BannerKind.INFO -> Triple(colors.surfaceContainerHigh, colors.onSurface, WiseIcons.Info)
-        BannerKind.SUCCESS -> Triple(colors.primaryContainer, colors.onPrimaryContainer, WiseIcons.Check)
-        BannerKind.ERROR -> Triple(colors.errorContainer, colors.onErrorContainer, WiseIcons.Info)
+        BannerKind.INFO -> Triple(colors.surfaceContainerHigh, colors.onSurface, R.drawable.ic_info)
+        BannerKind.SUCCESS -> Triple(colors.primaryContainer, colors.onPrimaryContainer, R.drawable.ic_check_circle)
+        BannerKind.ERROR -> Triple(colors.errorContainer, colors.onErrorContainer, R.drawable.ic_info)
     }
 
     val tint = if (banner.kind == BannerKind.INFO) colors.primary else contentColor
@@ -54,12 +53,7 @@ fun StatusBannerCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
+            Symbol(icon, color = tint)
             Text(
                 text = banner.message,
                 style = MaterialTheme.typography.bodyMedium,
@@ -70,12 +64,7 @@ fun StatusBannerCard(
                 onClick = onDismiss,
                 modifier = Modifier.size(32.dp)
             ) {
-                Icon(
-                    imageVector = WiseIcons.Close,
-                    contentDescription = "Cerrar aviso",
-                    tint = contentColor,
-                    modifier = Modifier.size(16.dp)
-                )
+                Symbol(R.drawable.ic_close, 16.dp, contentColor, "Cerrar aviso")
             }
         }
     }

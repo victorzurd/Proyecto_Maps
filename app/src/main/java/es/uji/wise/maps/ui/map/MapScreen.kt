@@ -1,30 +1,24 @@
 package es.uji.wise.maps.ui.map
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import es.uji.wise.maps.R
-import es.uji.wise.maps.ui.components.*
-
-import androidx.activity.compose.BackHandler
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import es.uji.wise.maps.model.PlaceOfInterest
+import es.uji.wise.maps.R
+import es.uji.wise.maps.ui.components.*
+import es.uji.wise.maps.ui.places.coordinates
 import es.uji.wise.maps.ui.places.PlaceEntryMode
 import es.uji.wise.maps.ui.places.PlacesUiState
-import es.uji.wise.maps.ui.places.coordinates
 
 @Composable
 fun MapScreen(
@@ -124,7 +118,7 @@ fun MapScreen(
                 if (copy) "Editar una copia" else "Validación de registro")
         }
         WiseButton(if (copy) "Guardar copia" else "Guardar lugar de interés", R.drawable.ic_save,
-            enabled = !byName || resolved != null) {
+            enabled = point != null) {
             focus.clearFocus()
             onAddPlace()
         }

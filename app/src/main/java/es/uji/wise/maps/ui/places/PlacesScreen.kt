@@ -1,30 +1,28 @@
 package es.uji.wise.maps.ui.places
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.R
 import es.uji.wise.maps.ui.components.*
-
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
-import es.uji.wise.maps.model.PlaceOfInterest
 import es.uji.wise.maps.ui.map.WiseMapView
 import java.text.Normalizer
 import java.util.Locale
@@ -121,7 +119,7 @@ fun PlacesScreen(
                 }
                 item {
                     SectionTitle("Puntos guardados") {
-                        Text("${shown.size} resultados", style = MaterialTheme.typography.labelSmall, color = colors.secondary)
+                        Text(if (shown.size == 1) "1 resultado" else "${shown.size} resultados", style = MaterialTheme.typography.labelSmall, color = colors.secondary)
                         Box {
                             TextButton({ options = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                                 Symbol(R.drawable.ic_sort, 16.dp)
@@ -179,7 +177,7 @@ private fun PlacesMap(places: List<PlaceOfInterest>, expanded: Boolean, toggle: 
     Box(modifier.clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh)) {
         WiseMapView(places, null, null, null, { _, _ -> }, overview = true, showZoom = expanded,
             modifier = Modifier.fillMaxSize())
-        Tag("●  ${places.size} POI visibles", Modifier.padding(12.dp), colors.surface, colors.onSurface)
+        Tag(if (places.size == 1) "●  1 POI visible" else "●  ${places.size} POI visibles", Modifier.padding(12.dp), colors.surface, colors.onSurface)
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x990B1C30))))
             .padding(start = 12.dp, end = 12.dp, top = 32.dp, bottom = 30.dp),

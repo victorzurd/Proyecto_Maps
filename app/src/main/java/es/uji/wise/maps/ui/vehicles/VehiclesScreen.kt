@@ -1,32 +1,25 @@
 package es.uji.wise.maps.ui.vehicles
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import es.uji.wise.maps.model.MobilityMode
+import es.uji.wise.maps.model.Vehicle
 import es.uji.wise.maps.R
 import es.uji.wise.maps.ui.components.*
-
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.input.KeyboardType
-import es.uji.wise.maps.model.Vehicle
-import es.uji.wise.maps.model.MobilityMode
-import es.uji.wise.maps.model.TipoEnergia
-
 
 @Composable
 fun VehiclesScreen(
@@ -114,7 +107,7 @@ fun VehiclesScreen(
         }
         item {
             SectionTitle("Mis vehículos") {
-                Text("${vehicles.size} registrados", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                Text(if (vehicles.size == 1) "1 registrado" else "${vehicles.size} registrados", style = MaterialTheme.typography.labelMedium, color = colors.secondary)
                 ActionIcon(R.drawable.ic_refresh, "Actualizar vehículos", onClick = onRefresh)
             }
         }

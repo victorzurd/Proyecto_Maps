@@ -3,7 +3,7 @@ package es.uji.wise.maps.ui.routes
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -146,7 +146,7 @@ private fun ResultMap(route: Route, expanded: Boolean, toggle: () -> Unit, modif
     var recenter by remember { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
     Box(modifier.clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh)) {
-        WiseMapView(emptyList(), null, null, null, { _, _ -> }, route, showZoom = expanded,
+        WiseMapView(emptyList(), null, null, null, { _, _ -> }, route = route, showZoom = expanded,
             recenter = recenter, modifier = Modifier.fillMaxSize())
         Tag("${formatDuration(route.duracionMin)}   ·   ${route.distance}", Modifier.padding(12.dp),
             colors.surface, colors.onSurface, R.drawable.ic_schedule)
@@ -308,7 +308,7 @@ private fun navigate(context: Context, route: Route) {
         MobilityMode.BICICLETA -> "bicycling"
         else -> "driving"
     }
-    val uri = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+    val uri = "https://www.google.com/maps/dir/".toUri().buildUpon()
         .appendQueryParameter("api", "1")
         .appendQueryParameter("origin", route.trayecto.first().label)
         .appendQueryParameter("destination", route.trayecto.last().label)
